@@ -34,11 +34,7 @@ public final class MainScreen extends TweakScreen {
 			buttons.add(this.openButton(category.displayName(), () -> new CategoryScreen(this, category)));
 		}
 
-		Button hudLayout = Button.builder(Component.translatable("imtweakin.gui.open", Component.translatable("imtweakin.gui.hud_layout")), button -> {})
-			.tooltip(Component.translatable("imtweakin.gui.not_implemented"))
-			.build();
-		hudLayout.active = false;
-		buttons.add(hudLayout);
+		buttons.add(this.openButton(Component.translatable("imtweakin.gui.hud_layout"), () -> new HudEditorScreen(this)));
 		this.addRows(buttons);
 
 		this.list.addHeader(Component.translatable("imtweakin.gui.presets"));

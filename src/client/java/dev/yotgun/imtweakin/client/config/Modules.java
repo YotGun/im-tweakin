@@ -41,13 +41,13 @@ public final class Modules {
 	// =====================================================================================================
 
 	// 1
-	public static final Module LOW_FIRE = module("low_fire", Category.PVP_VISUALS).pvp();
+	public static final Module LOW_FIRE = module("low_fire", Category.PVP_VISUALS).pvp().implemented();
 	public static final SliderSetting LOW_FIRE_LOWER_BY = LOW_FIRE.percent("lower_by", 0.5);
 	public static final BoolSetting LOW_FIRE_HIDE = LOW_FIRE.toggle("hide", false);
 	public static final BoolSetting LOW_FIRE_WORLD = LOW_FIRE.toggle("world_fire", false);
 
 	// 2, 3
-	public static final Module TOTEM_ANIMATION = module("totem_animation", Category.PVP_VISUALS).pvp();
+	public static final Module TOTEM_ANIMATION = module("totem_animation", Category.PVP_VISUALS).pvp().implemented();
 	public static final SliderSetting TOTEM_SCALE = TOTEM_ANIMATION.slider("scale", 0.6, 0.1, 2.0, 0.05, ValueFormat.PERCENT);
 	public static final BoolSetting TOTEM_HIDE = TOTEM_ANIMATION.toggle("hide", false);
 	public static final SliderSetting TOTEM_OFFSET_X = TOTEM_ANIMATION.slider("offset_x", 0.0, -1.0, 1.0, 0.01, ValueFormat.PERCENT);
@@ -58,15 +58,15 @@ public final class Modules {
 		.activeWhen(() -> Modules.TOTEM_MODEL.is(TotemModel.PLAYER_SKIN));
 
 	// 4
-	public static final Module LOW_SHIELD = module("low_shield", Category.PVP_VISUALS).pvp();
+	public static final Module LOW_SHIELD = module("low_shield", Category.PVP_VISUALS).pvp().implemented();
 	public static final SliderSetting LOW_SHIELD_LOWER_BY = LOW_SHIELD.percent("lower_by", 0.3);
 
 	// 5
-	public static final Module HIT_COLOR = module("hit_color", Category.PVP_VISUALS).pvp();
+	public static final Module HIT_COLOR = module("hit_color", Category.PVP_VISUALS).pvp().implemented();
 	public static final ColorSetting HIT_COLOR_COLOR = HIT_COLOR.color("color", 0xB2FF0000, true);
 
 	// 6
-	public static final Module HELD_ITEMS = module("held_items", Category.PVP_VISUALS);
+	public static final Module HELD_ITEMS = module("held_items", Category.PVP_VISUALS).implemented();
 	public static final SliderSetting HELD_MAIN_X = HELD_ITEMS.slider("main_x", 0.0, -1.0, 1.0, 0.01, ValueFormat.DECIMAL);
 	public static final SliderSetting HELD_OFF_X = HELD_ITEMS.slider("off_x", 0.0, -1.0, 1.0, 0.01, ValueFormat.DECIMAL);
 	public static final SliderSetting HELD_MAIN_Y = HELD_ITEMS.slider("main_y", 0.0, -1.0, 1.0, 0.01, ValueFormat.DECIMAL);
@@ -86,25 +86,25 @@ public final class Modules {
 	public static final Module HIDE_HAND_ZOOM = module("hide_hand_zoom", Category.PVP_VISUALS);
 
 	// 10
-	public static final Module PUMPKIN_BLUR = module("pumpkin_blur", Category.PVP_VISUALS).pvp();
+	public static final Module PUMPKIN_BLUR = module("pumpkin_blur", Category.PVP_VISUALS).pvp().implemented();
 	public static final SliderSetting PUMPKIN_BLUR_OPACITY = PUMPKIN_BLUR.slider("opacity", 0.0, 0.0, 1.0, 0.01, ValueFormat.PERCENT_OR_OFF);
 
 	// 11
-	public static final Module POWDER_SNOW = module("powder_snow", Category.PVP_VISUALS).pvp();
+	public static final Module POWDER_SNOW = module("powder_snow", Category.PVP_VISUALS).pvp().implemented();
 	public static final SliderSetting POWDER_SNOW_OPACITY = POWDER_SNOW.slider("opacity", 0.0, 0.0, 1.0, 0.01, ValueFormat.PERCENT_OR_OFF);
 
 	// 12, 18 (strength is the vanilla Accessibility option; the module toggle controls the direction)
-	public static final Module DAMAGE_TILT = module("damage_tilt", Category.PVP_VISUALS);
+	public static final Module DAMAGE_TILT = module("damage_tilt", Category.PVP_VISUALS).implemented();
 	public static final VanillaOptionSetting DAMAGE_TILT_STRENGTH = DAMAGE_TILT.vanilla("strength", options -> options.damageTiltStrength());
 	public static final ChoiceSetting<TiltDirection> DAMAGE_TILT_DIRECTION = DAMAGE_TILT.choice("direction", TiltDirection.CLASSIC);
 
 	// 13
-	public static final Module VIEW_BOBBING = module("view_bobbing", Category.PVP_VISUALS);
+	public static final Module VIEW_BOBBING = module("view_bobbing", Category.PVP_VISUALS).implemented();
 	public static final SliderSetting VIEW_BOBBING_STRENGTH = VIEW_BOBBING.slider("strength", 0.5, 0.0, 1.0, 0.01, ValueFormat.PERCENT_OR_OFF);
 	public static final BoolSetting VIEW_BOBBING_HAND_ONLY = VIEW_BOBBING.toggle("hand_only", false);
 
 	// 14
-	public static final Module PARTICLES = module("particles", Category.PVP_VISUALS).pvp();
+	public static final Module PARTICLES = module("particles", Category.PVP_VISUALS).pvp().implemented();
 	public static final SliderSetting PARTICLES_CRIT = PARTICLES.slider("crit", 0.5, 0.0, 1.0, 0.05, ValueFormat.PERCENT_OR_OFF);
 	public static final SliderSetting PARTICLES_ENCHANTED_HIT = PARTICLES.slider("enchanted_hit", 0.5, 0.0, 1.0, 0.05, ValueFormat.PERCENT_OR_OFF);
 	public static final SliderSetting PARTICLES_TOTEM = PARTICLES.slider("totem", 0.5, 0.0, 1.0, 0.05, ValueFormat.PERCENT_OR_OFF);
@@ -113,13 +113,13 @@ public final class Modules {
 	public static final SliderSetting PARTICLES_BLOCK_BREAK = PARTICLES.slider("block_break", 1.0, 0.0, 1.0, 0.05, ValueFormat.PERCENT_OR_OFF);
 
 	// 15
-	public static final Module CLEAR_LIQUIDS = module("clear_liquids", Category.PVP_VISUALS).pvp();
+	public static final Module CLEAR_LIQUIDS = module("clear_liquids", Category.PVP_VISUALS).pvp().implemented();
 	public static final SliderSetting CLEAR_LIQUIDS_WATER_FOG = CLEAR_LIQUIDS.slider("water_fog", 0.0, 0.0, 1.0, 0.01, ValueFormat.PERCENT_OR_OFF);
 	public static final SliderSetting CLEAR_LIQUIDS_LAVA_FOG = CLEAR_LIQUIDS.slider("lava_fog", 0.25, 0.0, 1.0, 0.01, ValueFormat.PERCENT_OR_OFF);
 	public static final BoolSetting CLEAR_LIQUIDS_HIDE_OVERLAY = CLEAR_LIQUIDS.toggle("hide_overlay", true);
 
 	// 16
-	public static final Module POTION_VISUALS = module("potion_visuals", Category.PVP_VISUALS).pvp();
+	public static final Module POTION_VISUALS = module("potion_visuals", Category.PVP_VISUALS).pvp().implemented();
 	public static final BoolSetting POTION_VISUALS_HIDE_ALL = POTION_VISUALS.toggle("hide_all_negative", false);
 	public static final SliderSetting POTION_VISUALS_BLINDNESS = POTION_VISUALS.slider("blindness", 0.5, 0.0, 1.0, 0.01, ValueFormat.PERCENT_OR_OFF)
 		.activeWhen(() -> !Modules.POTION_VISUALS_HIDE_ALL.get());
@@ -127,7 +127,7 @@ public final class Modules {
 	public static final VanillaOptionSetting POTION_VISUALS_DARKNESS = POTION_VISUALS.vanilla("darkness", options -> options.darknessEffectScale());
 
 	// 17
-	public static final Module END_CRYSTALS = module("end_crystals", Category.PVP_VISUALS).pvp();
+	public static final Module END_CRYSTALS = module("end_crystals", Category.PVP_VISUALS).pvp().implemented();
 	public static final SliderSetting END_CRYSTALS_SCALE = END_CRYSTALS.slider("scale", 0.8, 0.25, 1.5, 0.05, ValueFormat.PERCENT);
 	public static final BoolSetting END_CRYSTALS_NO_BOUNCE = END_CRYSTALS.toggle("no_bounce", true);
 	public static final BoolSetting END_CRYSTALS_NO_SPIN = END_CRYSTALS.toggle("no_spin", false);
@@ -137,61 +137,72 @@ public final class Modules {
 	// =====================================================================================================
 
 	// 19
-	public static final Module ARMOR_HUD = module("armor_hud", Category.PVP_HUD).pvp();
+	public static final Module ARMOR_HUD = module("armor_hud", Category.PVP_HUD).pvp().implemented();
+	public static final HudPosition ARMOR_HUD_POSITION = ARMOR_HUD.hud(1.0, 0.9);
 	public static final ChoiceSetting<DurabilityDisplay> ARMOR_HUD_DISPLAY = ARMOR_HUD.choice("display", DurabilityDisplay.PERCENT);
 	public static final ChoiceSetting<HudLayout> ARMOR_HUD_LAYOUT = ARMOR_HUD.choice("layout", HudLayout.VERTICAL);
 
 	// 20
-	public static final Module HELD_ITEM_INFO = module("held_item_info", Category.PVP_HUD).pvp();
+	public static final Module HELD_ITEM_INFO = module("held_item_info", Category.PVP_HUD).pvp().implemented();
+	public static final HudPosition HELD_ITEM_INFO_POSITION = HELD_ITEM_INFO.hud(0.92, 1.0);
 	public static final BoolSetting HELD_ITEM_INFO_DURABILITY = HELD_ITEM_INFO.toggle("durability", true);
 	public static final BoolSetting HELD_ITEM_INFO_COUNT = HELD_ITEM_INFO.toggle("count", true);
 
 	// 21
-	public static final Module POTION_HUD = module("potion_hud", Category.PVP_HUD).pvp();
+	public static final Module POTION_HUD = module("potion_hud", Category.PVP_HUD).pvp().implemented();
+	public static final HudPosition POTION_HUD_POSITION = POTION_HUD.hud(1.0, 0.28);
 	public static final SliderSetting POTION_HUD_WARNING_TIME = POTION_HUD.slider("warning_time", 5.0, 0.0, 30.0, 1.0, ValueFormat.SECONDS);
 	public static final BoolSetting POTION_HUD_WARNING_SOUND = POTION_HUD.toggle("warning_sound", true);
 	public static final BoolSetting POTION_HUD_HIDE_VANILLA = POTION_HUD.toggle("hide_vanilla", false);
 
 	// 22
-	public static final Module TOTEM_COUNTER = module("totem_counter", Category.PVP_HUD).pvp();
+	public static final Module TOTEM_COUNTER = module("totem_counter", Category.PVP_HUD).pvp().implemented();
+	public static final HudPosition TOTEM_COUNTER_POSITION = TOTEM_COUNTER.hud(0.1, 1.0);
 	public static final BoolSetting TOTEM_COUNTER_SHOW_EMPTY = TOTEM_COUNTER.toggle("show_when_empty", false);
 
 	// 23
-	public static final Module PEARL_COOLDOWN = module("pearl_cooldown", Category.PVP_HUD).pvp();
+	public static final Module PEARL_COOLDOWN = module("pearl_cooldown", Category.PVP_HUD).pvp().implemented();
+	public static final HudPosition PEARL_COOLDOWN_POSITION = PEARL_COOLDOWN.hud(0.5, 0.6);
 	public static final ChoiceSetting<CooldownStyle> PEARL_COOLDOWN_STYLE = PEARL_COOLDOWN.choice("style", CooldownStyle.NUMBER);
 
 	// 24
-	public static final Module SHIELD_COOLDOWN = module("shield_cooldown", Category.PVP_HUD).pvp();
+	public static final Module SHIELD_COOLDOWN = module("shield_cooldown", Category.PVP_HUD).pvp().implemented();
+	public static final HudPosition SHIELD_COOLDOWN_POSITION = SHIELD_COOLDOWN.hud(0.5, 0.68);
 	public static final ChoiceSetting<CooldownStyle> SHIELD_COOLDOWN_STYLE = SHIELD_COOLDOWN.choice("style", CooldownStyle.NUMBER);
 
 	// 25
-	public static final Module ATTACK_COOLDOWN = module("attack_cooldown", Category.PVP_HUD).pvp();
+	public static final Module ATTACK_COOLDOWN = module("attack_cooldown", Category.PVP_HUD).pvp().implemented();
+	public static final HudPosition ATTACK_COOLDOWN_POSITION = ATTACK_COOLDOWN.hud(0.5, 0.54);
 	public static final ChoiceSetting<CooldownStyle> ATTACK_COOLDOWN_STYLE = ATTACK_COOLDOWN.choice("style", CooldownStyle.BAR);
 	public static final ColorSetting ATTACK_COOLDOWN_COLOR = ATTACK_COOLDOWN.color("color", 0xFFFFFFFF, false);
 
 	// 26
-	public static final Module CPS = module("cps", Category.PVP_HUD).pvp();
+	public static final Module CPS = module("cps", Category.PVP_HUD).pvp().implemented();
+	public static final HudPosition CPS_POSITION = CPS.hud(0.0, 0.1);
 	public static final BoolSetting CPS_RIGHT = CPS.toggle("right_click", true);
 
 	// 27
-	public static final Module KEYSTROKES = module("keystrokes", Category.PVP_HUD);
+	public static final Module KEYSTROKES = module("keystrokes", Category.PVP_HUD).implemented();
+	public static final HudPosition KEYSTROKES_POSITION = KEYSTROKES.hud(0.0, 0.3);
 	public static final BoolSetting KEYSTROKES_MOUSE = KEYSTROKES.toggle("mouse", true);
 	public static final BoolSetting KEYSTROKES_SPACE = KEYSTROKES.toggle("space", true);
 	public static final BoolSetting KEYSTROKES_CPS = KEYSTROKES.toggle("cps", false);
 
 	// 28
-	public static final Module COMBO_REACH = module("combo_reach", Category.PVP_HUD).pvp();
+	public static final Module COMBO_REACH = module("combo_reach", Category.PVP_HUD).pvp().implemented();
+	public static final HudPosition COMBO_REACH_POSITION = COMBO_REACH.hud(1.0, 0.55);
 	public static final BoolSetting COMBO_REACH_COMBO = COMBO_REACH.toggle("combo", true);
 	public static final BoolSetting COMBO_REACH_REACH = COMBO_REACH.toggle("reach", true);
 	public static final SliderSetting COMBO_REACH_RESET = COMBO_REACH.slider("reset_time", 3.0, 0.5, 10.0, 0.5, ValueFormat.SECONDS);
 
 	// 29
-	public static final Module TARGET_INFO = module("target_info", Category.PVP_HUD).pvp();
+	public static final Module TARGET_INFO = module("target_info", Category.PVP_HUD).pvp().implemented();
+	public static final HudPosition TARGET_INFO_POSITION = TARGET_INFO.hud(0.5, 0.18);
 	public static final BoolSetting TARGET_INFO_ARMOR = TARGET_INFO.toggle("armor", true);
 	public static final SliderSetting TARGET_INFO_TIMEOUT = TARGET_INFO.slider("timeout", 5.0, 1.0, 30.0, 1.0, ValueFormat.SECONDS);
 
 	// 30
-	public static final Module HEALTH_INDICATORS = module("health_indicators", Category.PVP_HUD);
+	public static final Module HEALTH_INDICATORS = module("health_indicators", Category.PVP_HUD).implemented();
 	public static final ChoiceSetting<HealthTargets> HEALTH_INDICATORS_TARGETS = HEALTH_INDICATORS.choice("targets", HealthTargets.PLAYERS);
 	public static final ChoiceSetting<HealthStyle> HEALTH_INDICATORS_STYLE = HEALTH_INDICATORS.choice("style", HealthStyle.HEARTS);
 	public static final BoolSetting HEALTH_INDICATORS_LOOKING = HEALTH_INDICATORS.toggle("only_when_looking", false);
@@ -199,13 +210,14 @@ public final class Modules {
 		.activeWhen(() -> Modules.HEALTH_INDICATORS_LOOKING.get());
 
 	// 31
-	public static final Module DURABILITY_WARNING = module("durability_warning", Category.PVP_HUD).pvp();
+	public static final Module DURABILITY_WARNING = module("durability_warning", Category.PVP_HUD).pvp().implemented();
 	public static final SliderSetting DURABILITY_WARNING_THRESHOLD = DURABILITY_WARNING.slider("threshold", 0.1, 0.01, 0.5, 0.01, ValueFormat.PERCENT);
 	public static final BoolSetting DURABILITY_WARNING_SOUND = DURABILITY_WARNING.toggle("sound", true);
 	public static final BoolSetting DURABILITY_WARNING_MESSAGE = DURABILITY_WARNING.toggle("message", true);
 
 	// 32
-	public static final Module PING_TPS = module("ping_tps", Category.PVP_HUD);
+	public static final Module PING_TPS = module("ping_tps", Category.PVP_HUD).implemented();
+	public static final HudPosition PING_TPS_POSITION = PING_TPS.hud(0.0, 0.0);
 	public static final BoolSetting PING_TPS_PING = PING_TPS.toggle("ping", true);
 	public static final BoolSetting PING_TPS_TPS = PING_TPS.toggle("tps", true);
 

@@ -1,0 +1,31 @@
+package dev.yotgun.imtweakin.client.mixin;
+
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.vertex.PoseStack;
+import dev.yotgun.imtweakin.client.config.Modules;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+
+/** View Bobbing (13): weaker bobbing, or bobbing of the hand only. Only does anything while vanilla's View Bobbing is on. */
+@Mixin(GameRenderer.class)
+abstract class GameRendererMixin {
+	@ModifyExpressionValue(method = "bobView", at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/state/level/CameraEntityRenderState;bob:F"))
+	private float imtweakin$bobStrength(final float bob) {
+		return Modules.VIEW_BOBBING.enabled() ? bob * Modules.VIEW_BOBBING_STRENGTH.getFloat() : bob;
+	}
+
+	/** The camera bobs in renderLevel; the hand bobs separately in renderItemInHand. */
+	@WrapOperation(
+		method = "renderLevel",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;bobView(Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;)V")
+	)
+	private void imtweakin$handOnly(final GameRenderer renderer, final CameraRenderState camera, final PoseStack poseStack, final Operation<Void> original) {
+		if (!(Modules.VIEW_BOBBING.enabled() && Modules.VIEW_BOBBING_HAND_ONLY.get())) {
+			original.call(renderer, camera, poseStack);
+		}
+	}
+}

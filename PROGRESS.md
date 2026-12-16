@@ -7,7 +7,7 @@ Update the status of an item **as soon as it is finished**.
 
 - `[ ]` not started
 - `[~]` in the menu (toggle and settings exist and are saved) but the feature itself does nothing yet
-- `[x]` done and tested in game
+- `[x]` done and tested in game (anything listed after *Not tested yet* still needs a manual check)
 
 Numbers match the original feature list. Numbers that are missing (7, 8, 74, 76, 78, 79, 80) were
 deliberately left out and should **not** be implemented.
@@ -36,8 +36,8 @@ These apply to every feature. Re-check them at the end of each phase.
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Settings system, Minecraft-style menu, Vanilla & PvP presets, Mod Menu, open-menu keybind | **Done** (2026-12-15) |
-| 2 | PvP visuals (1–18) and PvP HUD (19–32) | Not started |
-| 3 | General HUD (33–41) and Camera (42–48, freecam) | Not started |
+| 2 | PvP visuals (1–18, except 9), PvP HUD (19–32) and the HUD editor (41) | **Done** (2026-12-16) |
+| 3 | General HUD (33–40), Camera (42–48, freecam) and hide hand while zoomed (9) | Not started |
 | 4 | Inventory & items (49–60), including the split-stack shift-click bug fix | Not started |
 | 5 | Survival QoL (61–75) | Not started |
 | 6 | Automation (77, autoclicker) | Not started |
@@ -60,45 +60,56 @@ These apply to every feature. Re-check them at the end of each phase.
 
 ---
 
+## Phase 2 — PvP visuals & HUD
+
+- [x] HUD system: one Fabric HUD layer (drawn before chat, hidden with F1/F3) that draws every enabled HUD element; elements are anchored to the nearest screen edge so they stay in place when the window is resized
+- [x] HUD editor (41): drag to move with snapping to edges and centre, scroll to resize, right-click to reset; opened from the main menu or any HUD module's screen; works from the title screen (item elements show a placeholder there) and in a world
+- [x] Combat tracker: CPS, combo, reach and last target, used by several HUD elements. Hits are confirmed by the server's damage event, so it works the same in singleplayer and multiplayer
+- [x] TPS tracker: integrated server tick time in singleplayer, world-time packets in multiplayer
+- [x] Vanilla look: tooltip background, heart and effect sprites, item bar colors and the vanilla font, so resource packs restyle the HUD as well
+- Tested in game with a temporary script (flat test world, screenshots and log checks), not by hand. Clicking and dragging in the HUD editor, and real mouse clicks for CPS, were not tested.
+
+---
+
 ## Features
 
 ### PvP visuals
 
-- [~] **1. Low fire** — slider for how low the first-person fire overlay sits. By default this does **not** change fire seen in the world; a separate toggle also applies it to in-world fire. Option to hide the overlay completely.
-- [~] **2. Totem animation size** — scale slider. Option to replace the totem with a 3D model using the player's own skin, or any player's skin (enter a username). Option to hide the animation completely.
-- [~] **3. Totem animation position & duration** — sliders (part of the same Totem Animation module as 2).
-- [~] **4. Low shield** — slider for how low the held shield sits.
-- [~] **5. Hit color** — change the red damage flash: color picker or presets, plus strength.
-- [~] **6. Held item position & scale** — move, rotate and resize first-person items, per hand.
-- [~] **9. Hide hand while zoomed / scoped**
-- [~] **10. No pumpkin blur** — remove or fade the carved-pumpkin overlay.
-- [~] **11. No powder snow overlay**
-- [~] **12. Less hurt camera shake** — vanilla already has *Damage Tilt* in Accessibility; link to that setting instead of duplicating it.
-- [~] **13. Less view bobbing** — bobbing strength slider, option to bob only the hand.
-- [~] **14. Particle control** — per-type amount (crit, enchanted hit, totem, explosion, potion, block break).
-- [~] **15. Clear water & lava** — less underwater fog, clearer view in lava, optional overlay removal.
-- [~] **16. Clearer potion effects** — less nausea wobble, lighter blindness/darkness. **Option to turn off negative-effect visuals entirely.** Links vanilla *Distortion Effects* and *Darkness Effect*.
-- [~] **17. End crystal tweaks** — scale, no bounce, no spin.
-- [~] **18. Damage tilt direction** — choose between vanilla (from the attacker) and classic fixed tilt.
+- [x] **1. Low fire** — slider for how low the first-person fire overlay sits. By default this does **not** change fire seen in the world; a separate toggle also applies it to in-world fire. Option to hide the overlay completely. *Not tested yet:* the toggle that also lowers in-world fire.
+- [x] **2. Totem animation size** — scale slider. Option to replace the totem with a 3D model using the player's own skin, or any player's skin (enter a username). Option to hide the animation completely. *Not tested yet:* another player's skin (needs a username lookup).
+- [x] **3. Totem animation position & duration** — sliders (part of the same Totem Animation module as 2). *Not tested yet:* position and duration sliders.
+- [x] **4. Low shield** — slider for how low the held shield sits. *Not tested yet:* not compared side by side with vanilla.
+- [x] **5. Hit color** — change the red damage flash: color picker or presets, plus strength.
+- [x] **6. Held item position & scale** — move, rotate and resize first-person items, per hand. *Not tested yet:* position and rotation (scale was tested).
+- [~] **9. Hide hand while zoomed / scoped** *Moved to Phase 3 so it is built together with zoom (42).*
+- [x] **10. No pumpkin blur** — remove or fade the carved-pumpkin overlay.
+- [x] **11. No powder snow overlay** *Not tested yet.*
+- [x] **12. Less hurt camera shake** — vanilla already has *Damage Tilt* in Accessibility; link to that setting instead of duplicating it.
+- [x] **13. Less view bobbing** — bobbing strength slider, option to bob only the hand. *Not tested yet.*
+- [x] **14. Particle control** — per-type amount (crit, enchanted hit, totem, explosion, potion, block break). *Not tested yet.*
+- [x] **15. Clear water & lava** — less underwater fog, clearer view in lava, optional overlay removal. *Not tested yet:* lava.
+- [x] **16. Clearer potion effects** — less nausea wobble, lighter blindness/darkness. **Option to turn off negative-effect visuals entirely.** Links vanilla *Distortion Effects* and *Darkness Effect*. *Not tested yet.*
+- [x] **17. End crystal tweaks** — scale, no bounce, no spin. *Not tested yet.*
+- [x] **18. Damage tilt direction** — choose between vanilla (from the attacker) and classic fixed tilt. *Not tested yet.*
 
 ### PvP HUD
 
 All HUD elements are positioned with the HUD editor (41).
 
-- [~] **19. Armor durability HUD** — as number, percent or bar.
-- [~] **20. Held item info** — durability and how many of the held item you have (arrows, pearls, totems…).
-- [~] **21. Potion effect HUD** — big timers, warning when an effect is about to run out.
-- [~] **22. Totem counter**
-- [~] **23. Ender pearl cooldown indicator**
-- [~] **24. Shield disabled indicator** — shows when an axe disabled your shield and for how long.
-- [~] **25. Attack cooldown indicator** — clearer custom indicator.
-- [~] **26. CPS counter**
-- [~] **27. Keystrokes**
-- [~] **28. Combo & reach display**
-- [~] **29. Target info** — health and armor of the player you are fighting.
-- [~] **30. Health indicators** — health above players/mobs. **Option to only show it when looking at the entity (in range).**
-- [~] **31. Low durability warning** — sound and/or message below a threshold.
-- [~] **32. Ping & TPS display**
+- [x] **19. Armor durability HUD** — as number, percent or bar. *Not tested yet:* number and bar styles (percent was tested).
+- [x] **20. Held item info** — durability and how many of the held item you have (arrows, pearls, totems…).
+- [x] **21. Potion effect HUD** — big timers, warning when an effect is about to run out. Option to hide vanilla's effect icons. *Not tested yet:* the warning sound.
+- [x] **22. Totem counter**
+- [x] **23. Ender pearl cooldown indicator**
+- [x] **24. Shield disabled indicator** — shows when an axe disabled your shield and for how long. *Not tested yet:* a real axe hit (tested with a cooldown set directly).
+- [x] **25. Attack cooldown indicator** — clearer custom indicator.
+- [x] **26. CPS counter** *Not tested yet:* real mouse clicks.
+- [x] **27. Keystrokes** *Not tested yet:* real key presses.
+- [x] **28. Combo & reach display**
+- [x] **29. Target info** — health and armor of the player you are fighting.
+- [x] **30. Health indicators** — health above players/mobs. **Option to only show it when looking at the entity (in range).** *Not tested yet:* the number style and only-when-looking.
+- [x] **31. Low durability warning** — sound and/or message below a threshold.
+- [x] **32. Ping & TPS display** *Not tested yet:* multiplayer TPS.
 
 ### General HUD
 
@@ -110,7 +121,7 @@ All HUD elements are positioned with the HUD editor (41).
 - [~] **38. Light level overlay**
 - [~] **39. Chunk borders & slime chunks** — enter a world seed for multiplayer, or a fully built-in seed map ("built-in Chunkbase").
 - [~] **40. Better boss bars** — compact / scalable.
-- [~] **41. HUD editor** — drag and scale every HUD element.
+- [x] **41. HUD editor** — drag and scale every HUD element. *Not tested yet:* dragging and scrolling by hand. (Built in Phase 2 with the PvP HUD.)
 
 ### Camera
 
@@ -171,4 +182,7 @@ All HUD elements are positioned with the HUD editor (41).
 - Features that already exist in vanilla (12, 45, 61, parts of 16) are shown in this mod's menu but change the vanilla setting itself, so there is only one source of truth.
 - PvP preset only turns modules **on**; it does not turn off modules that aren't PvP-related. Use Vanilla first for a clean PvP-only setup.
 - Phase 1 was tested in game (`runClient`) with a temporary script that opens every screen and takes screenshots: main menu, all 7 categories, module screens, color picker, Mod Menu, both presets, and config save/load across a restart. Clicking and typing were not tested by hand.
+- 2026-12-16 — Hide hand while zoomed (9) moved to Phase 3 so it is built together with zoom; the HUD editor (41) was built in Phase 2 because the PvP HUD needs it.
+- Combo (28) counts hits that the server confirms with a damage event. A hit during the target's invulnerability frames that only adds the extra damage gets no damage event (vanilla shows no hurt flash for it either), so it does not count.
+- Phase 2 was tested in game with a temporary script in a flat test world: screenshots of every HUD element, the HUD editor (title screen and in world), hit color, totem animation (scaled and own skin), low fire vs vanilla, clear water, pumpkin overlay, durability warning, plus a log check that two hits give combo 2 and reach 2.28.
 - TODO: `icon.png` is still the template's "Mod ID" placeholder. Needs a real icon.

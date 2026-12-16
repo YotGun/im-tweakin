@@ -29,6 +29,7 @@ public final class Module {
 	private boolean pvp;
 	private boolean implemented;
 	private boolean vanillaOnly;
+	private @Nullable HudPosition hudPosition;
 
 	Module(final String id, final Category category) {
 		this.id = id;
@@ -89,6 +90,13 @@ public final class Module {
 		return this.add(new VanillaToggleSetting(this, id, getter, setter));
 	}
 
+	/** Makes this a HUD module. The position is a fraction of the screen (see {@link HudPosition}). */
+	HudPosition hud(final double defaultX, final double defaultY) {
+		HudPosition position = this.add(new HudPosition(this, defaultX, defaultY));
+		this.hudPosition = position;
+		return position;
+	}
+
 	private <S extends Setting> S add(final S setting) {
 		this.settings.add(setting);
 		return setting;
@@ -119,6 +127,11 @@ public final class Module {
 
 	public boolean isImplemented() {
 		return this.implemented;
+	}
+
+	/** The on-screen position if this is a HUD module, otherwise {@code null}. */
+	public @Nullable HudPosition hudPosition() {
+		return this.hudPosition;
 	}
 
 	public boolean hasToggle() {

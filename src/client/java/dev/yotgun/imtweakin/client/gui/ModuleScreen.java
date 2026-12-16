@@ -45,9 +45,20 @@ public final class ModuleScreen extends TweakScreen {
 			));
 		}
 
+		if (this.module.hudPosition() != null) {
+			this.addRows(List.of(Button.builder(
+				Component.translatable("imtweakin.gui.open", Component.translatable("imtweakin.gui.hud_layout")),
+				button -> this.minecraft.gui.setScreen(new HudEditorScreen(this))
+			).width(310).build()));
+		}
+
 		List<AbstractWidget> halfWidth = new ArrayList<>();
 		for (Setting setting : this.module.settings()) {
 			List<AbstractWidget> widgets = setting.createWidgets(this);
+			if (widgets.isEmpty()) {
+				continue; // e.g. the HUD position, which is edited in the HUD editor
+			}
+
 			this.settingWidgets.add(new SettingWidgets(setting, widgets));
 			if (widgets.size() == 1) {
 				halfWidth.add(widgets.getFirst());

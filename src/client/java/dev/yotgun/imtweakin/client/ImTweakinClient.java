@@ -4,6 +4,13 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.yotgun.imtweakin.ImTweakin;
 import dev.yotgun.imtweakin.client.config.ConfigManager;
 import dev.yotgun.imtweakin.client.config.Modules;
+import dev.yotgun.imtweakin.client.feature.CombatTracker;
+import dev.yotgun.imtweakin.client.feature.DurabilityWarning;
+import dev.yotgun.imtweakin.client.feature.HealthIndicators;
+import dev.yotgun.imtweakin.client.feature.HitColor;
+import dev.yotgun.imtweakin.client.feature.TpsTracker;
+import dev.yotgun.imtweakin.client.hud.HudManager;
+import dev.yotgun.imtweakin.client.hud.element.PotionHud;
 import dev.yotgun.imtweakin.client.gui.MainScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -26,12 +33,21 @@ public final class ImTweakinClient implements ClientModInitializer {
 			new KeyMapping("key.imtweakin.open_menu", InputConstants.KEY_RSHIFT, KEY_CATEGORY)
 		);
 
+		HudManager.init();
+
 		ClientTickEvents.END_CLIENT_TICK.register(minecraft -> {
 			while (openMenuKey.consumeClick()) {
 				if (minecraft.gui.screen() == null) {
 					minecraft.gui.setScreen(new MainScreen(null));
 				}
 			}
+
+			HitColor.tick(minecraft);
+			CombatTracker.tick(minecraft);
+			TpsTracker.tick(minecraft);
+			HealthIndicators.tick(minecraft);
+			DurabilityWarning.tick(minecraft);
+			PotionHud.tick(minecraft);
 		});
 	}
 }
