@@ -40,7 +40,7 @@ These apply to every feature. Re-check them at the end of each phase.
 | 3 | General HUD (33–40), Camera (42–48, freecam) and hide hand while zoomed (9) | Not started |
 | 4 | Inventory & items (49–60), including the split-stack shift-click bug fix | Not started |
 | 5 | Survival QoL (61–75) | Not started |
-| 6 | Automation (77, autoclicker) | Not started |
+| 6 | Automation (77, autoclicker) | **Done** (2026-12-16) |
 
 ---
 
@@ -107,7 +107,7 @@ All HUD elements are positioned with the HUD editor (41).
 - [x] **27. Keystrokes** *Not tested yet:* real key presses.
 - [x] **28. Combo & reach display**
 - [x] **29. Target info** — health and armor of the player you are fighting.
-- [x] **30. Health indicators** — health above players/mobs. **Option to only show it when looking at the entity (in range).** *Not tested yet:* the number style and only-when-looking.
+- [x] **30. Health indicators** — health above players/mobs. **Option to only show it when looking at the entity (in range).** *Not tested yet:* the number style.
 - [x] **31. Low durability warning** — sound and/or message below a threshold.
 - [x] **32. Ping & TPS display** *Not tested yet:* multiplayer TPS.
 
@@ -168,9 +168,9 @@ All HUD elements are positioned with the HUD editor (41).
 
 ### Automation
 
-- [~] **77a. Auto replant** — replant crops automatically after harvesting. Works in multiplayer (client-side).
-- [~] **77b. Villager trade refresh** — automatically breaks and replaces the lectern until the wanted trade appears. Should work in multiplayer (client-side).
-- [~] **Autoclicker** (extra) — e.g. attack whenever the weapon is fully charged, or a fixed CPS. For AFK farms.
+- [x] **77a. Auto replant** — replant crops automatically after harvesting. Works in multiplayer (client-side). Crops on farmland, nether wart and cocoa; seeds can be anywhere in the inventory. *Not tested yet:* cocoa, multiplayer.
+- [x] **77b. Villager trade refresh** — automatically breaks and replaces the lectern until the wanted trade appears. Should work in multiplayer (client-side). Started/stopped with a key (unbound by default) while looking at the villager or lectern; uses an axe from the hotbar if there is one; about 1.5 s per reroll. *Not tested yet:* multiplayer.
+- [x] **Autoclicker** (extra) — e.g. attack whenever the weapon is fully charged, or a fixed CPS. For AFK farms. Started/stopped with a key (unbound by default). Clicks go through the vanilla attack/use keys. *Not tested yet:* right-click mode.
 
 ---
 
@@ -185,4 +185,7 @@ All HUD elements are positioned with the HUD editor (41).
 - 2026-12-16 — Hide hand while zoomed (9) moved to Phase 3 so it is built together with zoom; the HUD editor (41) was built in Phase 2 because the PvP HUD needs it.
 - Combo (28) counts hits that the server confirms with a damage event. A hit during the target's invulnerability frames that only adds the extra damage gets no damage event (vanilla shows no hurt flash for it either), so it does not count.
 - Phase 2 was tested in game with a temporary script in a flat test world: screenshots of every HUD element, the HUD editor (title screen and in world), hit color, totem animation (scaled and own skin), low fire vs vanilla, clear water, pumpkin overlay, durability warning, plus a log check that two hits give combo 2 and reach 2.28.
+- 2026-12-16 — Phases are done in the order 6, 3, 4, 5 (Phase 6 was started first).
+- Automation keys (autoclicker, trade refresh) are unbound by default so they can never start by accident; set them in Controls → Key Binds → I'm Tweakin.
+- Phase 6 was tested in game with a temporary script: auto replant (mature wheat and nether wart replanted, young wheat left alone, seeds taken from the main inventory), autoclicker (5 full-strength hits in 3 s in When Ready mode; Fixed CPS), trade refresh (4 rerolls, then stopped on a matching book with the trade screen open).
 - TODO: `icon.png` is still the template's "Mod ID" placeholder. Needs a real icon.

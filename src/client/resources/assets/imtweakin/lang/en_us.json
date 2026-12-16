@@ -1,6 +1,8 @@
 {
 	"key.category.imtweakin.main": "I'm Tweakin",
 	"key.imtweakin.open_menu": "Open I'm Tweakin Settings",
+	"key.imtweakin.autoclicker": "Start/Stop Autoclicker",
+	"key.imtweakin.villager_refresh": "Start/Stop Trade Refresh",
 
 	"imtweakin.gui.title": "I'm Tweakin",
 	"imtweakin.gui.open": "%s...",
@@ -472,7 +474,7 @@
 	"imtweakin.setting.auto_replant.only_mature.desc": "Only replants after breaking fully grown crops.",
 
 	"imtweakin.module.villager_refresh": "Villager Trade Refresh",
-	"imtweakin.module.villager_refresh.desc": "Breaks and replaces a librarian's lectern until it offers the enchanted book you want.",
+	"imtweakin.module.villager_refresh.desc": "Breaks and replaces a librarian's lectern until it offers the enchanted book you want. Look at the villager or its lectern and press the Start/Stop Trade Refresh key (set it in Controls). Only works for villagers nobody has traded with.",
 	"imtweakin.setting.villager_refresh.enchantment": "Enchantment",
 	"imtweakin.setting.villager_refresh.enchantment.desc": "The enchantment to look for, for example mending or minecraft:mending.",
 	"imtweakin.setting.villager_refresh.enchantment.hint": "mending",
@@ -480,9 +482,28 @@
 	"imtweakin.setting.villager_refresh.max_price": "Max Price",
 
 	"imtweakin.module.autoclicker": "Autoclicker",
-	"imtweakin.module.autoclicker.desc": "Clicks for you, for example to attack whenever your weapon is fully charged.",
+	"imtweakin.module.autoclicker.desc": "Clicks for you, for example to attack whenever your weapon is fully charged. Turn it on and off with the Start/Stop Autoclicker key (set it in Controls).",
 	"imtweakin.setting.autoclicker.mode": "Mode",
 	"imtweakin.setting.autoclicker.mode.desc": "When Ready: attacks as soon as your attack is fully charged.\nFixed CPS: clicks at a set speed.",
 	"imtweakin.setting.autoclicker.button": "Button",
-	"imtweakin.setting.autoclicker.cps": "Clicks Per Second"
+	"imtweakin.setting.autoclicker.cps": "Clicks Per Second",
+	"imtweakin.setting.villager_refresh.max_price.desc": "Most emeralds you are willing to pay for the book.",
+	"imtweakin.autoclicker.on": "Autoclicker on",
+	"imtweakin.autoclicker.off": "Autoclicker off",
+	"imtweakin.autoclicker.disabled": "Turn on Autoclicker in I'm Tweakin's Automation settings first",
+	"imtweakin.villager_refresh.started": "Trade refresh started",
+	"imtweakin.villager_refresh.stopped": "Trade refresh stopped after %s rerolls",
+	"imtweakin.villager_refresh.round": "Reroll %s: %s",
+	"imtweakin.villager_refresh.offer": "%s for %s emeralds",
+	"imtweakin.villager_refresh.no_book": "no enchanted book",
+	"imtweakin.villager_refresh.found": "Found %s after %s rerolls!",
+	"imtweakin.villager_refresh.no_enchantment": "Set the enchantment to look for in I'm Tweakin's Automation settings first",
+	"imtweakin.villager_refresh.look": "Look at a villager next to a lectern, or at the lectern",
+	"imtweakin.villager_refresh.no_lectern": "Trade refresh stopped: no lectern in your inventory",
+	"imtweakin.villager_refresh.lost": "Trade refresh stopped: the villager is gone",
+	"imtweakin.villager_refresh.too_far": "Trade refresh stopped: you moved too far from the lectern",
+	"imtweakin.villager_refresh.locked": "Trade refresh stopped: the villager keeps its job (has someone traded with it?)",
+	"imtweakin.villager_refresh.no_job": "Trade refresh stopped: the villager did not take the lectern",
+	"imtweakin.villager_refresh.cant_break": "Trade refresh stopped: could not break the lectern",
+	"imtweakin.villager_refresh.blocked": "Trade refresh stopped: something is in the lectern's place"
 }

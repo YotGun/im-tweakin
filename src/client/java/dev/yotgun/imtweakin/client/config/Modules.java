@@ -444,17 +444,17 @@ public final class Modules {
 	// =====================================================================================================
 
 	// 77a
-	public static final Module AUTO_REPLANT = module("auto_replant", Category.AUTOMATION);
+	public static final Module AUTO_REPLANT = module("auto_replant", Category.AUTOMATION).implemented();
 	public static final BoolSetting AUTO_REPLANT_MATURE = AUTO_REPLANT.toggle("only_mature", true);
 
 	// 77b
-	public static final Module VILLAGER_REFRESH = module("villager_refresh", Category.AUTOMATION);
+	public static final Module VILLAGER_REFRESH = module("villager_refresh", Category.AUTOMATION).implemented();
 	public static final TextSetting VILLAGER_REFRESH_ENCHANTMENT = VILLAGER_REFRESH.text("enchantment", "", 64);
 	public static final BoolSetting VILLAGER_REFRESH_MAX_LEVEL = VILLAGER_REFRESH.toggle("max_level", true);
 	public static final SliderSetting VILLAGER_REFRESH_MAX_PRICE = VILLAGER_REFRESH.slider("max_price", 64.0, 5.0, 64.0, 1.0, ValueFormat.INTEGER);
 
 	// Extra
-	public static final Module AUTOCLICKER = module("autoclicker", Category.AUTOMATION);
+	public static final Module AUTOCLICKER = module("autoclicker", Category.AUTOMATION).implemented();
 	public static final ChoiceSetting<ClickerMode> AUTOCLICKER_MODE = AUTOCLICKER.choice("mode", ClickerMode.WHEN_READY);
 	public static final ChoiceSetting<ClickerButton> AUTOCLICKER_BUTTON = AUTOCLICKER.choice("button", ClickerButton.LEFT);
 	public static final SliderSetting AUTOCLICKER_CPS = AUTOCLICKER.slider("cps", 10.0, 1.0, 20.0, 1.0, ValueFormat.INTEGER)

@@ -4,11 +4,14 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.yotgun.imtweakin.ImTweakin;
 import dev.yotgun.imtweakin.client.config.ConfigManager;
 import dev.yotgun.imtweakin.client.config.Modules;
+import dev.yotgun.imtweakin.client.feature.AutoReplant;
+import dev.yotgun.imtweakin.client.feature.Autoclicker;
 import dev.yotgun.imtweakin.client.feature.CombatTracker;
 import dev.yotgun.imtweakin.client.feature.DurabilityWarning;
 import dev.yotgun.imtweakin.client.feature.HealthIndicators;
 import dev.yotgun.imtweakin.client.feature.HitColor;
 import dev.yotgun.imtweakin.client.feature.TpsTracker;
+import dev.yotgun.imtweakin.client.feature.VillagerRefresh;
 import dev.yotgun.imtweakin.client.hud.HudManager;
 import dev.yotgun.imtweakin.client.hud.element.PotionHud;
 import dev.yotgun.imtweakin.client.gui.MainScreen;
@@ -23,6 +26,8 @@ public final class ImTweakinClient implements ClientModInitializer {
 	public static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ImTweakin.MOD_ID, "main"));
 
 	private static KeyMapping openMenuKey;
+	private static KeyMapping autoclickerKey;
+	private static KeyMapping villagerRefreshKey;
 
 	@Override
 	public void onInitializeClient() {
@@ -31,6 +36,13 @@ public final class ImTweakinClient implements ClientModInitializer {
 
 		openMenuKey = KeyMappingHelper.registerKeyMapping(
 			new KeyMapping("key.imtweakin.open_menu", InputConstants.KEY_RSHIFT, KEY_CATEGORY)
+		);
+		// Unbound by default: these start automation, so they should never be pressed by accident.
+		autoclickerKey = KeyMappingHelper.registerKeyMapping(
+			new KeyMapping("key.imtweakin.autoclicker", InputConstants.UNKNOWN.getValue(), KEY_CATEGORY)
+		);
+		villagerRefreshKey = KeyMappingHelper.registerKeyMapping(
+			new KeyMapping("key.imtweakin.villager_refresh", InputConstants.UNKNOWN.getValue(), KEY_CATEGORY)
 		);
 
 		HudManager.init();
@@ -42,12 +54,23 @@ public final class ImTweakinClient implements ClientModInitializer {
 				}
 			}
 
+			while (autoclickerKey.consumeClick()) {
+				Autoclicker.toggle(minecraft);
+			}
+
+			while (villagerRefreshKey.consumeClick()) {
+				VillagerRefresh.toggle(minecraft);
+			}
+
 			HitColor.tick(minecraft);
 			CombatTracker.tick(minecraft);
 			TpsTracker.tick(minecraft);
 			HealthIndicators.tick(minecraft);
 			DurabilityWarning.tick(minecraft);
 			PotionHud.tick(minecraft);
+			AutoReplant.tick(minecraft);
+			VillagerRefresh.tick(minecraft);
+			Autoclicker.tick(minecraft);
 		});
 	}
 }
