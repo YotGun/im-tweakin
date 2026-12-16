@@ -2,9 +2,9 @@
 
 A Minecraft mod with useful quality-of-life tweaks for players.
 
-- **Minecraft:** 26.3
+- **Minecraft:** 26.4
 - **Loader:** Fabric (`fabric-loader` 0.20.1+)
-- **Dependencies:** none — no Fabric API or other libraries required
+- **Dependencies:** [Fabric API](https://modrinth.com/mod/fabric-api)
 - **Java:** 25
 
 ## Development

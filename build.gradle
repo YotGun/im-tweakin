@@ -59,7 +59,7 @@ jar {
 java {
 	withSourcesJar()
 
-	// Minecraft 26.3 runs on Java 25. Gradle picks a matching JDK automatically.
+	// Minecraft 26.4 runs on Java 25. Gradle picks a matching JDK automatically.
 	toolchain {
 		languageVersion = JavaLanguageVersion.of(25)
 	}
