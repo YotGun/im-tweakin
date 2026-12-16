@@ -382,54 +382,54 @@ public final class Modules {
 	public static final VanillaOptionSetting TOGGLE_SPRINT_SNEAK = TOGGLE_SPRINT.vanilla("sneak", options -> options.toggleCrouch());
 
 	// 62
-	public static final Module AUTO_RECONNECT = module("auto_reconnect", Category.SURVIVAL);
+	public static final Module AUTO_RECONNECT = module("auto_reconnect", Category.SURVIVAL).implemented();
 	public static final SliderSetting AUTO_RECONNECT_DELAY = AUTO_RECONNECT.slider("delay", 5.0, 3.0, 60.0, 1.0, ValueFormat.SECONDS);
 	public static final SliderSetting AUTO_RECONNECT_ATTEMPTS = AUTO_RECONNECT.slider("attempts", 5.0, 1.0, 20.0, 1.0, ValueFormat.INTEGER);
 
 	// 63
-	public static final Module DEATH_COORDS = module("death_coords", Category.SURVIVAL);
+	public static final Module DEATH_COORDS = module("death_coords", Category.SURVIVAL).implemented();
 	public static final BoolSetting DEATH_COORDS_CHAT = DEATH_COORDS.toggle("chat", true);
 	public static final BoolSetting DEATH_COORDS_WAYPOINT = DEATH_COORDS.toggle("waypoint", true);
 
 	// 64
-	public static final Module WAYPOINTS = module("waypoints", Category.SURVIVAL);
+	public static final Module WAYPOINTS = module("waypoints", Category.SURVIVAL).implemented();
 	public static final BoolSetting WAYPOINTS_DISTANCE = WAYPOINTS.toggle("distance", true);
 	public static final BoolSetting WAYPOINTS_BEAM = WAYPOINTS.toggle("beam", true);
 
 	// 65
-	public static final Module BLOCK_OUTLINE = module("block_outline", Category.SURVIVAL);
+	public static final Module BLOCK_OUTLINE = module("block_outline", Category.SURVIVAL).implemented();
 	public static final ColorSetting BLOCK_OUTLINE_COLOR = BLOCK_OUTLINE.color("color", 0x66000000, true);
-	public static final SliderSetting BLOCK_OUTLINE_THICKNESS = BLOCK_OUTLINE.slider("thickness", 2.0, 1.0, 5.0, 0.5, ValueFormat.MULTIPLIER);
+	public static final SliderSetting BLOCK_OUTLINE_THICKNESS = BLOCK_OUTLINE.slider("thickness", 1.0, 0.5, 5.0, 0.25, ValueFormat.MULTIPLIER);
 
 	// 66
-	public static final Module ENTITY_OUTLINES = module("entity_outlines", Category.SURVIVAL);
+	public static final Module ENTITY_OUTLINES = module("entity_outlines", Category.SURVIVAL).implemented();
 	public static final BoolSetting ENTITY_OUTLINES_ITEMS = ENTITY_OUTLINES.toggle("items", true);
 	public static final BoolSetting ENTITY_OUTLINES_PLAYERS = ENTITY_OUTLINES.toggle("players", false);
 	public static final BoolSetting ENTITY_OUTLINES_HOSTILE = ENTITY_OUTLINES.toggle("hostile", false);
 	public static final BoolSetting ENTITY_OUTLINES_PASSIVE = ENTITY_OUTLINES.toggle("passive", false);
 
 	// 67
-	public static final Module TOOL_PROTECTION = module("tool_protection", Category.SURVIVAL);
+	public static final Module TOOL_PROTECTION = module("tool_protection", Category.SURVIVAL).implemented();
 	public static final SliderSetting TOOL_PROTECTION_THRESHOLD = TOOL_PROTECTION.slider("threshold", 5.0, 1.0, 50.0, 1.0, ValueFormat.INTEGER);
 
 	// 68
-	public static final Module BOW_SWAP = module("bow_swap", Category.SURVIVAL);
+	public static final Module BOW_SWAP = module("bow_swap", Category.SURVIVAL).implemented();
 
 	// 69
-	public static final Module PLACEMENT_PREVIEW = module("placement_preview", Category.SURVIVAL);
+	public static final Module PLACEMENT_PREVIEW = module("placement_preview", Category.SURVIVAL).implemented();
 	public static final SliderSetting PLACEMENT_PREVIEW_OPACITY = PLACEMENT_PREVIEW.slider("opacity", 0.4, 0.1, 1.0, 0.05, ValueFormat.PERCENT);
 
 	// 70
-	public static final Module BEACON_RANGE = module("beacon_range", Category.SURVIVAL);
+	public static final Module BEACON_RANGE = module("beacon_range", Category.SURVIVAL).implemented();
 	public static final ColorSetting BEACON_RANGE_COLOR = BEACON_RANGE.color("color", 0x5500FFFF, true);
 
 	// 71
-	public static final Module CONTAINER_HIGHLIGHT = module("container_highlight", Category.SURVIVAL);
+	public static final Module CONTAINER_HIGHLIGHT = module("container_highlight", Category.SURVIVAL).implemented();
 	public static final SliderSetting CONTAINER_HIGHLIGHT_RANGE = CONTAINER_HIGHLIGHT.slider("range", 16.0, 4.0, 32.0, 1.0, ValueFormat.BLOCKS);
 	public static final ColorSetting CONTAINER_HIGHLIGHT_COLOR = CONTAINER_HIGHLIGHT.color("color", 0x66FFAA00, true);
 
 	// 72 (pause is the vanilla F3 + P option; the module toggle controls muting)
-	public static final Module UNFOCUSED = module("unfocused", Category.SURVIVAL);
+	public static final Module UNFOCUSED = module("unfocused", Category.SURVIVAL).implemented();
 	public static final SliderSetting UNFOCUSED_VOLUME = UNFOCUSED.slider("volume", 0.0, 0.0, 1.0, 0.01, ValueFormat.PERCENT_OR_OFF);
 	public static final VanillaToggleSetting UNFOCUSED_PAUSE = UNFOCUSED.vanillaToggle(
 		"pause",
@@ -438,15 +438,14 @@ public final class Modules {
 	);
 
 	// 73
-	public static final Module CHAT_TWEAKS = module("chat_tweaks", Category.SURVIVAL);
+	public static final Module CHAT_TWEAKS = module("chat_tweaks", Category.SURVIVAL).implemented();
 	public static final BoolSetting CHAT_TWEAKS_TIMESTAMPS = CHAT_TWEAKS.toggle("timestamps", true);
 	public static final SliderSetting CHAT_TWEAKS_HISTORY = CHAT_TWEAKS.slider("history", 500.0, 100.0, 2000.0, 100.0, ValueFormat.INTEGER);
 	public static final BoolSetting CHAT_TWEAKS_STACK = CHAT_TWEAKS.toggle("stack_repeats", true);
 	public static final BoolSetting CHAT_TWEAKS_COPY = CHAT_TWEAKS.toggle("copy_on_click", true);
 
 	// 75
-	public static final Module BETTER_F3 = module("better_f3", Category.SURVIVAL);
-	public static final BoolSetting BETTER_F3_COMPACT = BETTER_F3.toggle("compact", true);
+	public static final Module BETTER_F3 = module("better_f3", Category.SURVIVAL).implemented();
 
 	// =====================================================================================================
 	// Automation

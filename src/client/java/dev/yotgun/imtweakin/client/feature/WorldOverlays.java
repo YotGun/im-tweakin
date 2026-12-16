@@ -2,6 +2,8 @@ package dev.yotgun.imtweakin.client.feature;
 
 import dev.yotgun.imtweakin.client.config.Choices.LightOverlayMode;
 import dev.yotgun.imtweakin.client.config.Modules;
+import dev.yotgun.imtweakin.client.feature.survival.SurvivalOverlays;
+import dev.yotgun.imtweakin.client.feature.survival.Waypoints;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalLong;
@@ -95,6 +97,9 @@ public final class WorldOverlays {
 		if (Modules.LIGHT_OVERLAY.enabled()) {
 			emitLight();
 		}
+
+		SurvivalOverlays.emit(minecraft);
+		Waypoints.emit(minecraft, camX, camY, camZ);
 	}
 
 	// --- Slime chunks -------------------------------------------------------------------------------------

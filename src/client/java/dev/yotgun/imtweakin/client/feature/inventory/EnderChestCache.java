@@ -8,16 +8,12 @@ import dev.yotgun.imtweakin.ImTweakin;
 import dev.yotgun.imtweakin.client.config.DataStore;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.RegistryOps;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.storage.LevelResource;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -43,7 +39,7 @@ public final class EnderChestCache {
 
 	/** Called when an ender chest screen closes: stores what it held. */
 	public static void closed(final Minecraft minecraft, final AbstractContainerScreen<?> screen) {
-		String world = worldKey(minecraft);
+		String world = DataStore.worldKey(minecraft);
 		if (world == null || minecraft.level == null) {
 			return;
 		}
@@ -67,7 +63,7 @@ public final class EnderChestCache {
 
 	/** The remembered contents for the current world, or null if its ender chest hasn't been opened yet. */
 	public static @Nullable List<ItemStack> items(final Minecraft minecraft) {
-		String world = worldKey(minecraft);
+		String world = DataStore.worldKey(minecraft);
 		if (world == null || minecraft.level == null) {
 			return null;
 		}
@@ -102,16 +98,5 @@ public final class EnderChestCache {
 		}
 
 		return result;
-	}
-
-	/** "sp:&lt;save folder&gt;" in singleplayer, "mp:&lt;address&gt;" on a server. */
-	private static @Nullable String worldKey(final Minecraft minecraft) {
-		IntegratedServer server = minecraft.getSingleplayerServer();
-		if (server != null) {
-			return "sp:" + server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().getFileName();
-		}
-
-		ServerData data = minecraft.getCurrentServer();
-		return data != null ? "mp:" + data.ip.toLowerCase(Locale.ROOT) : null;
 	}
 }

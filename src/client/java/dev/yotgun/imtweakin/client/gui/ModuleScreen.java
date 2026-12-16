@@ -14,6 +14,7 @@ import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.debug.DebugOptionsScreen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
@@ -57,6 +58,26 @@ public final class ModuleScreen extends TweakScreen {
 			this.addRows(List.of(Button.builder(
 				Component.translatable("imtweakin.gui.open", Component.translatable("imtweakin.gui.seed_map")),
 				button -> this.minecraft.gui.setScreen(new SeedMapScreen(this))
+			).width(310).build()));
+		}
+
+		if (this.module == Modules.WAYPOINTS) {
+			this.addRows(List.of(Button.builder(
+				Component.translatable("imtweakin.gui.open", Component.translatable("imtweakin.waypoints.title")),
+				button -> this.minecraft.gui.setScreen(new WaypointScreen(this))
+			).width(310).build()));
+		}
+
+		if (this.module == Modules.BETTER_F3) {
+			// Our entries are switched on in vanilla's own Debug Options screen, like every other F3 entry.
+			this.addRows(List.of(Button.builder(
+				Component.translatable("imtweakin.gui.open", Component.translatable("debug.options.title")),
+				button -> this.minecraft.gui.setScreen(new DebugOptionsScreen() {
+					@Override
+					public void onClose() {
+						this.minecraft.gui.setScreen(ModuleScreen.this);
+					}
+				})
 			).width(310).build()));
 		}
 

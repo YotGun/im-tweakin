@@ -10,6 +10,8 @@
 	"key.imtweakin.sort": "Sort Inventory",
 	"key.imtweakin.lock_slot": "Lock/Unlock Slot",
 	"key.imtweakin.hotbar_swap": "Swap Hotbar Row",
+	"key.imtweakin.waypoint_add": "Add Waypoint Here",
+	"key.imtweakin.waypoints": "Open Waypoints",
 
 	"imtweakin.gui.title": "I'm Tweakin",
 	"imtweakin.gui.open": "%s...",
@@ -468,12 +470,12 @@
 	"imtweakin.setting.auto_reconnect.attempts": "Attempts",
 
 	"imtweakin.module.death_coords": "Death Coordinates",
-	"imtweakin.module.death_coords.desc": "Remembers where you died.",
+	"imtweakin.module.death_coords.desc": "Tells you where you died and marks it with a waypoint.",
 	"imtweakin.setting.death_coords.chat": "Chat Message",
 	"imtweakin.setting.death_coords.waypoint": "Waypoint",
 
 	"imtweakin.module.waypoints": "Waypoints",
-	"imtweakin.module.waypoints.desc": "Mark places and see them in the world.",
+	"imtweakin.module.waypoints.desc": "Mark places and see them in the world. Add one with B, manage them with U.",
 	"imtweakin.setting.waypoints.distance": "Show Distance",
 	"imtweakin.setting.waypoints.beam": "Beam",
 
@@ -490,7 +492,7 @@
 	"imtweakin.setting.entity_outlines.passive": "Passive Mobs",
 
 	"imtweakin.module.tool_protection": "Tool Protection",
-	"imtweakin.module.tool_protection.desc": "Stops you from using a tool that is about to break.",
+	"imtweakin.module.tool_protection.desc": "Stops you from mining or attacking with a tool that is about to break. Creative mode is not affected.",
 	"imtweakin.setting.tool_protection.threshold": "Durability Left",
 
 	"imtweakin.module.bow_swap": "Bow Swap Fix",
@@ -501,11 +503,11 @@
 	"imtweakin.setting.placement_preview.opacity": "Opacity",
 
 	"imtweakin.module.beacon_range": "Beacon Range",
-	"imtweakin.module.beacon_range.desc": "Shows the area a beacon affects.",
+	"imtweakin.module.beacon_range.desc": "Shows the area each beacon near you affects.",
 	"imtweakin.setting.beacon_range.color": "Color",
 
 	"imtweakin.module.container_highlight": "Container Highlight",
-	"imtweakin.module.container_highlight.desc": "Highlights chests, barrels and hoppers near you.",
+	"imtweakin.module.container_highlight.desc": "Highlights chests, barrels, shulker boxes, hoppers and other containers near you, even through walls.",
 	"imtweakin.setting.container_highlight.range": "Range",
 	"imtweakin.setting.container_highlight.color": "Color",
 
@@ -516,7 +518,7 @@
 	"imtweakin.setting.unfocused.pause.desc": "Pauses singleplayer when the window loses focus. This is the vanilla setting also toggled with F3 + P, and works even when muting is off.",
 
 	"imtweakin.module.chat_tweaks": "Chat Tweaks",
-	"imtweakin.module.chat_tweaks.desc": "Timestamps, longer history and more.",
+	"imtweakin.module.chat_tweaks.desc": "Timestamps, a longer history, repeated messages stacked into one, and click a message to copy it.",
 	"imtweakin.setting.chat_tweaks.timestamps": "Timestamps",
 	"imtweakin.setting.chat_tweaks.history": "History",
 	"imtweakin.setting.chat_tweaks.stack_repeats": "Stack Repeats",
@@ -524,8 +526,7 @@
 	"imtweakin.setting.chat_tweaks.copy_on_click": "Copy on Click",
 
 	"imtweakin.module.better_f3": "Better Debug Screen",
-	"imtweakin.module.better_f3.desc": "A cleaner F3 debug screen.",
-	"imtweakin.setting.better_f3.compact": "Compact",
+	"imtweakin.module.better_f3.desc": "Extra entries for the F3 debug screen: Slime Chunk and Food (saturation). Turn them on in Debug Options (F3 + F6), like vanilla's own entries.",
 
 	"imtweakin.module.auto_replant": "Auto Replant",
 	"imtweakin.module.auto_replant.desc": "Replants crops right after you harvest them, using seeds from your inventory.",
@@ -564,5 +565,27 @@
 	"imtweakin.villager_refresh.locked": "Trade refresh stopped: the villager keeps its job (has someone traded with it?)",
 	"imtweakin.villager_refresh.no_job": "Trade refresh stopped: the villager did not take the lectern",
 	"imtweakin.villager_refresh.cant_break": "Trade refresh stopped: could not break the lectern",
-	"imtweakin.villager_refresh.blocked": "Trade refresh stopped: something is in the lectern's place"
+	"imtweakin.villager_refresh.blocked": "Trade refresh stopped: something is in the lectern's place",
+
+	"imtweakin.waypoints.title": "Waypoints",
+	"imtweakin.waypoints.add": "Add Waypoint Here",
+	"imtweakin.waypoints.added": "Added waypoint %s at %s",
+	"imtweakin.waypoints.default_name": "Waypoint %s",
+	"imtweakin.waypoints.death": "Death",
+	"imtweakin.waypoints.coordinates": "%s, %s, %s",
+	"imtweakin.waypoints.distance": " (%s m)",
+	"imtweakin.waypoints.meters": "%s m",
+	"imtweakin.waypoints.none": "No waypoints in this world yet",
+	"imtweakin.waypoints.name": "Name",
+	"imtweakin.waypoints.shown": "Shown",
+	"imtweakin.waypoints.color": "Color",
+	"imtweakin.waypoints.delete": "Delete",
+	"imtweakin.dimension.minecraft.overworld": "Overworld",
+	"imtweakin.dimension.minecraft.the_nether": "The Nether",
+	"imtweakin.dimension.minecraft.the_end": "The End",
+	"imtweakin.death_coords.message": "You died at %s in %s",
+	"imtweakin.tool_protection.blocked": "%s is about to break (%s left)",
+	"imtweakin.auto_reconnect.button": "Reconnect",
+	"imtweakin.auto_reconnect.countdown": "Reconnect in %s",
+	"imtweakin.chat_tweaks.copied": "Copied to clipboard"
 }

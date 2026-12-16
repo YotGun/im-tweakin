@@ -3,10 +3,12 @@ package dev.yotgun.imtweakin.client.mixin;
 import dev.yotgun.imtweakin.client.feature.AutoReplant;
 import dev.yotgun.imtweakin.client.feature.CombatTracker;
 import dev.yotgun.imtweakin.client.feature.inventory.SlotLocks;
+import dev.yotgun.imtweakin.client.feature.survival.ToolProtection;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
@@ -22,7 +24,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Remembers each swing's target and distance for reach and target info (#28, #29), and tells auto replant
- * (#77a) which block the player broke. Stops dropping items from locked slots (#53).
+ * (#77a) which block the player broke. Stops dropping items from locked slots (#53), and stops using a tool
+ * that is about to break (#67).
  */
 @Mixin(MultiPlayerGameMode.class)
 abstract class MultiPlayerGameModeMixin {
@@ -32,6 +35,22 @@ abstract class MultiPlayerGameModeMixin {
 
 	@Unique
 	private @Nullable BlockState imtweakin$brokenState;
+
+	/** #67: no hitting with a tool that is about to break. Runs before the combat tracking below. */
+	@Inject(method = "attack", at = @At("HEAD"), cancellable = true)
+	private void imtweakin$protectAttack(final Player player, final Entity entity, final CallbackInfo ci) {
+		if (ToolProtection.blocks(this.minecraft, player)) {
+			ci.cancel();
+		}
+	}
+
+	/** #67: no mining with a tool that is about to break. */
+	@Inject(method = {"startDestroyBlock", "continueDestroyBlock"}, at = @At("HEAD"), cancellable = true)
+	private void imtweakin$protectMining(final BlockPos pos, final Direction direction, final CallbackInfoReturnable<Boolean> cir) {
+		if (this.minecraft.player != null && ToolProtection.blocks(this.minecraft, this.minecraft.player)) {
+			cir.setReturnValue(false);
+		}
+	}
 
 	@Inject(method = "attack", at = @At("HEAD"))
 	private void imtweakin$trackAttack(final Player player, final Entity entity, final CallbackInfo ci) {

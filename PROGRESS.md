@@ -39,7 +39,7 @@ These apply to every feature. Re-check them at the end of each phase.
 | 2 | PvP visuals (1–18, except 9), PvP HUD (19–32) and the HUD editor (41) | **Done** (2026-12-16) |
 | 3 | General HUD (33–40), Camera (42–48, freecam) and hide hand while zoomed (9) | **Done** (2026-12-16) |
 | 4 | Inventory & items (49–60), including the split-stack shift-click bug fix | **Done** (2026-12-16) |
-| 5 | Survival QoL (61–75) | Not started |
+| 5 | Survival QoL (61–75) | **Done** (2026-12-16) |
 | 6 | Automation (77, autoclicker) | **Done** (2026-12-16) |
 
 ---
@@ -153,19 +153,20 @@ All HUD elements are positioned with the HUD editor (41).
 ### Survival QoL
 
 - [x] **61. Toggle sprint / sneak** — vanilla has these in Controls; link to those settings instead of duplicating them. (Done: the buttons in Survival are the vanilla options.)
-- [~] **62. Auto-reconnect**
-- [~] **63. Death coordinates**
-- [~] **64. Waypoints**
-- [~] **65. Block outline** — color and thickness.
-- [~] **66. Entity outlines** — dropped items, players, mobs.
-- [~] **67. Tool break protection**
-- [~] **68. Bow/crossbow swap fix**
-- [~] **69. Block placement preview**
-- [~] **70. Beacon range display**
-- [~] **71. Container highlight**
-- [~] **72. Unfocused window** — *pause* and *mute* are separate options (someone may only want mute).
-- [~] **73. Chat tweaks** — timestamps, longer history, stack repeated messages, anti-spam, copy on click.
-- [~] **75. Better F3** — check what vanilla's debug-entry options already cover first.
+- [x] **62. Auto-reconnect** — on the Disconnected screen: "Reconnect in N" with a Cancel button (delay and attempts are settings), or a plain Reconnect button once the attempts are used up. Only for servers (not singleplayer or Realms); the attempt count resets after 30 s connected. *Not tested yet:* a real server that comes back (tested with a server that isn't there: counts down, tries, fails, counts down again).
+- [x] **63. Death coordinates** — a chat message "You died at x, y, z in <dimension>" and/or a red "Death" waypoint (replaced on each death).
+- [x] **64. Waypoints** — B adds one where you stand, U opens the list (rename, 16 dye colors, show/hide, delete; also from the module's settings). Drawn with vanilla's gizmos: a beam, a box around the block and a label with the distance that stays readable when far away. Saved per world/server in `config/imtweakin-data.json`.
+- [x] **65. Block outline** — color and thickness; the defaults are vanilla's. The high contrast outline (accessibility option) is left alone.
+- [x] **66. Entity outlines** — the vanilla glowing outline on dropped items (white), players (team color), hostile mobs (red), passive mobs (green); each can be turned on separately. *Not tested yet:* players.
+- [x] **67. Tool break protection** — mining and attacking do nothing while the held item has the set durability left or less; the reason shows above the hotbar. Not in creative.
+- [x] **68. Bow/crossbow swap fix** — switching between two bows while drawing restarts the draw. Vanilla keeps drawing on the client while the server has stopped, so the arrow never fires.
+- [x] **69. Block placement preview** — a see-through box where the held block would go, in the block's real shape (slabs, stairs etc.), only where it can be placed. Not shown when clicking would open a container.
+- [x] **70. Beacon range display** — the box each beacon affects (its level × 10 + 10, full height), within 64 blocks.
+- [x] **71. Container highlight** — chests, barrels, shulker boxes, ender chests, hoppers, dispensers and droppers within range, shown through walls. Rescanned once a second, not every frame.
+- [x] **72. Unfocused window** — *pause* and *mute* are separate options (someone may only want mute). Mute lowers the master volume to the set level while the window is in the background. *Not tested yet:* unfocusing the window by hand (the test window stayed focused).
+- [x] **73. Chat tweaks** — timestamps, longer history (100 → 500 by default, up to 2000), repeated messages stacked into one with a count (this is the anti-spam), and clicking a message copies it (links and commands in messages still work as before).
+- [x] **75. Better F3** — vanilla's F3 screen is already split into entries you can turn on and off (Debug Options, F3 + F6), so this adds new entries there instead of a second debug screen: `slime_chunk` and `food_stats` (hunger and saturation). The module's settings have a button to open Debug Options.
+- *Not tested yet:* Sodium, multiplayer.
 
 ### Automation
 
@@ -193,5 +194,7 @@ All HUD elements are positioned with the HUD editor (41).
 - The new keys (zoom C, freelook Left Alt, freecam F4) share keys with vanilla actions; Minecraft allows that and both run. Change them in Controls if needed.
 - Sodium: overlays (light level, chunk borders, slime chunks) are drawn through vanilla's gizmo system, and fog/lightmap/camera changes are small mixins, so nothing replaces a renderer. *Not tested yet* with Sodium installed.
 - Phase 4 was tested in game with a temporary script in a flat test world: screenshots of the hotbar count and durability colors, the sword (max levels, repair cost), golden apple (food and effects), shulker box, map, ender chest (before and after opening) and elytra tooltips, sort buttons, the search box (by name and by enchantment), the lock icon and the pickup HUD; plus log checks for sorting the inventory and a chest, scroll transfer both ways, drag gathering, shift-drag, the split-stack fix, locked slots blocking Q and clicks, and hotbar cycling.
+- Phase 5 was tested in game with a temporary script in a flat test world: screenshots of container highlights, entity outlines (item, cow, creeper), the placement preview, the block outline (red, 3×), the beacon range, waypoints (beam, box, label), the death message and death waypoint, the waypoint screen, the tool protection message, chat timestamps and "(x3)", "Copied to clipboard", the F3 entries, the Better F3 settings and the auto-reconnect countdown; plus log checks for the waypoint key, the death waypoint, mining and hitting being blocked (pickaxe damage unchanged), the bow draw restarting after a swap, more than 100 chat messages kept, and the clipboard holding the clicked message.
+- Waypoints of singleplayer worlds are saved by folder name, so a new world with the same folder name as a deleted one gets its waypoints.
 - Vanilla 26.4 quirk (left alone): shift + double-click only moves the other stacks if the first click didn't empty the slot, because the second click lands on an empty slot.
 - TODO: `icon.png` is still the template's "Mod ID" placeholder. Needs a real icon.

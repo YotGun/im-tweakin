@@ -20,6 +20,13 @@ import dev.yotgun.imtweakin.client.feature.inventory.InventoryScreens;
 import dev.yotgun.imtweakin.client.feature.inventory.InventorySort;
 import dev.yotgun.imtweakin.client.feature.inventory.TooltipExtras;
 import dev.yotgun.imtweakin.client.feature.inventory.TooltipPreviews;
+import dev.yotgun.imtweakin.client.feature.survival.AutoReconnect;
+import dev.yotgun.imtweakin.client.feature.survival.BowSwap;
+import dev.yotgun.imtweakin.client.feature.survival.DeathCoords;
+import dev.yotgun.imtweakin.client.feature.survival.SurvivalOverlays;
+import dev.yotgun.imtweakin.client.feature.survival.UnfocusedSound;
+import dev.yotgun.imtweakin.client.feature.survival.Waypoints;
+import dev.yotgun.imtweakin.client.gui.WaypointScreen;
 import dev.yotgun.imtweakin.client.gui.SeedMapScreen;
 import dev.yotgun.imtweakin.client.hud.element.SpeedHud;
 import dev.yotgun.imtweakin.client.hud.HudManager;
@@ -43,6 +50,8 @@ public final class ImTweakinClient implements ClientModInitializer {
 	private static KeyMapping villagerRefreshKey;
 	private static KeyMapping seedMapKey;
 	private static KeyMapping hotbarSwapKey;
+	private static KeyMapping waypointAddKey;
+	private static KeyMapping waypointsKey;
 
 	@Override
 	public void onInitializeClient() {
@@ -80,10 +89,18 @@ public final class ImTweakinClient implements ClientModInitializer {
 		hotbarSwapKey = KeyMappingHelper.registerKeyMapping(
 			new KeyMapping("key.imtweakin.hotbar_swap", InputConstants.UNKNOWN.getValue(), KEY_CATEGORY)
 		);
+		// B and U are free in vanilla and the usual waypoint keys of minimap mods.
+		waypointAddKey = KeyMappingHelper.registerKeyMapping(
+			new KeyMapping("key.imtweakin.waypoint_add", InputConstants.KEY_B, KEY_CATEGORY)
+		);
+		waypointsKey = KeyMappingHelper.registerKeyMapping(
+			new KeyMapping("key.imtweakin.waypoints", InputConstants.KEY_U, KEY_CATEGORY)
+		);
 		ItemTooltipCallback.EVENT.register(TooltipExtras::append);
 		ClientTooltipComponentCallback.EVENT.register(TooltipPreviews::create);
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, minecraft) -> InventorySort.clearCache());
 
+		AutoReconnect.init();
 		HudManager.init();
 
 		ClientTickEvents.END_CLIENT_TICK.register(minecraft -> {
@@ -111,6 +128,16 @@ public final class ImTweakinClient implements ClientModInitializer {
 				HotbarSwap.swap(minecraft);
 			}
 
+			while (waypointAddKey.consumeClick()) {
+				Waypoints.addHere(minecraft);
+			}
+
+			while (waypointsKey.consumeClick()) {
+				if (minecraft.gui.screen() == null) {
+					minecraft.gui.setScreen(new WaypointScreen(null));
+				}
+			}
+
 			CameraControl.tick(minecraft);
 			SpeedHud.tick(minecraft);
 			WorldOverlays.tick(minecraft);
@@ -124,6 +151,11 @@ public final class ImTweakinClient implements ClientModInitializer {
 			AutoReplant.tick(minecraft);
 			VillagerRefresh.tick(minecraft);
 			Autoclicker.tick(minecraft);
+			DeathCoords.tick(minecraft);
+			BowSwap.tick(minecraft);
+			UnfocusedSound.tick(minecraft);
+			AutoReconnect.tick(minecraft);
+			SurvivalOverlays.tick(minecraft);
 		});
 	}
 }

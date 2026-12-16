@@ -2,6 +2,7 @@ package dev.yotgun.imtweakin.client.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.yotgun.imtweakin.client.feature.HealthIndicators;
+import dev.yotgun.imtweakin.client.feature.survival.EntityOutlines;
 import net.fabricmc.fabric.api.client.rendering.v1.FabricRenderState;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -20,6 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * Health indicators (#30): an extra name tag line above the entity's name and score. Added in the same way
  * vanilla adds the score line, so it scales, fades through walls and sneaks exactly like a name tag.
+ * Entity outlines (#66) use vanilla's glowing outline.
  */
 @Mixin(EntityRenderer.class)
 abstract class EntityRendererMixin<T extends Entity, S extends EntityRenderState> {
@@ -56,5 +58,15 @@ abstract class EntityRendererMixin<T extends Entity, S extends EntityRenderState
 		poseStack.translate(0.0F, lines * IMTWEAKIN$LINE, 0.0F);
 		collector.submitNameTag(poseStack, state.nameTagAttachment, offset, label, !state.isDiscrete, state.lightCoords, camera);
 		poseStack.popPose();
+	}
+
+	@Inject(
+		method = "extractRenderState(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/entity/state/EntityRenderState;F)V",
+		at = @At("TAIL")
+	)
+	private void imtweakin$outline(final T entity, final S state, final float partialTicks, final CallbackInfo ci) {
+		if (state.outlineColor == 0) {
+			state.outlineColor = EntityOutlines.color(entity);
+		}
 	}
 }
