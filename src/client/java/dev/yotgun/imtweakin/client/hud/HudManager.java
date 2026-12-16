@@ -7,6 +7,7 @@ import dev.yotgun.imtweakin.client.hud.element.ArmorHud;
 import dev.yotgun.imtweakin.client.hud.element.ClockHud;
 import dev.yotgun.imtweakin.client.hud.element.CoordinatesHud;
 import dev.yotgun.imtweakin.client.hud.element.FpsHud;
+import dev.yotgun.imtweakin.client.hud.element.PickupHud;
 import dev.yotgun.imtweakin.client.hud.element.SpeedHud;
 import dev.yotgun.imtweakin.client.hud.element.AttackCooldownHud;
 import dev.yotgun.imtweakin.client.hud.element.ComboReachHud;
@@ -47,7 +48,8 @@ public final class HudManager {
 		new CoordinatesHud(),
 		new FpsHud(),
 		new ClockHud(),
-		new SpeedHud()
+		new SpeedHud(),
+		new PickupHud()
 	);
 
 	private HudManager() {

@@ -2,6 +2,8 @@ package dev.yotgun.imtweakin.client.mixin;
 
 import dev.yotgun.imtweakin.client.feature.AutoReplant;
 import dev.yotgun.imtweakin.client.feature.CombatTracker;
+import dev.yotgun.imtweakin.client.feature.inventory.SlotLocks;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.core.BlockPos;
@@ -20,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Remembers each swing's target and distance for reach and target info (#28, #29), and tells auto replant
- * (#77a) which block the player broke.
+ * (#77a) which block the player broke. Stops dropping items from locked slots (#53).
  */
 @Mixin(MultiPlayerGameMode.class)
 abstract class MultiPlayerGameModeMixin {
@@ -47,6 +49,14 @@ abstract class MultiPlayerGameModeMixin {
 		this.imtweakin$brokenState = null;
 		if (cir.getReturnValueZ() && state != null) {
 			AutoReplant.broken(this.minecraft, pos, state);
+		}
+	}
+
+	/** #53: Q does nothing while a locked hotbar slot is selected. */
+	@Inject(method = "dropItem", at = @At("HEAD"), cancellable = true)
+	private void imtweakin$lockedDrop(final LocalPlayer player, final boolean all, final CallbackInfo ci) {
+		if (SlotLocks.blocksWorldDrop(player.getInventory())) {
+			ci.cancel();
 		}
 	}
 }

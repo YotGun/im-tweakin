@@ -3,6 +3,7 @@ package dev.yotgun.imtweakin.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.yotgun.imtweakin.ImTweakin;
 import dev.yotgun.imtweakin.client.config.ConfigManager;
+import dev.yotgun.imtweakin.client.config.DataStore;
 import dev.yotgun.imtweakin.client.config.Modules;
 import dev.yotgun.imtweakin.client.feature.AutoReplant;
 import dev.yotgun.imtweakin.client.feature.Autoclicker;
@@ -14,6 +15,11 @@ import dev.yotgun.imtweakin.client.feature.HitColor;
 import dev.yotgun.imtweakin.client.feature.TpsTracker;
 import dev.yotgun.imtweakin.client.feature.VillagerRefresh;
 import dev.yotgun.imtweakin.client.feature.WorldOverlays;
+import dev.yotgun.imtweakin.client.feature.inventory.HotbarSwap;
+import dev.yotgun.imtweakin.client.feature.inventory.InventoryScreens;
+import dev.yotgun.imtweakin.client.feature.inventory.InventorySort;
+import dev.yotgun.imtweakin.client.feature.inventory.TooltipExtras;
+import dev.yotgun.imtweakin.client.feature.inventory.TooltipPreviews;
 import dev.yotgun.imtweakin.client.gui.SeedMapScreen;
 import dev.yotgun.imtweakin.client.hud.element.SpeedHud;
 import dev.yotgun.imtweakin.client.hud.HudManager;
@@ -21,6 +27,9 @@ import dev.yotgun.imtweakin.client.hud.element.PotionHud;
 import dev.yotgun.imtweakin.client.gui.MainScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.ClientTooltipComponentCallback;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
@@ -33,11 +42,13 @@ public final class ImTweakinClient implements ClientModInitializer {
 	private static KeyMapping autoclickerKey;
 	private static KeyMapping villagerRefreshKey;
 	private static KeyMapping seedMapKey;
+	private static KeyMapping hotbarSwapKey;
 
 	@Override
 	public void onInitializeClient() {
 		Modules.init();
 		ConfigManager.load();
+		DataStore.load();
 
 		openMenuKey = KeyMappingHelper.registerKeyMapping(
 			new KeyMapping("key.imtweakin.open_menu", InputConstants.KEY_RSHIFT, KEY_CATEGORY)
@@ -60,6 +71,19 @@ public final class ImTweakinClient implements ClientModInitializer {
 			new KeyMapping("key.imtweakin.seed_map", InputConstants.UNKNOWN.getValue(), KEY_CATEGORY)
 		);
 
+		// Sort and lock only act inside inventory screens, where vanilla doesn't use R or K.
+		InventoryScreens.init(
+			KeyMappingHelper.registerKeyMapping(new KeyMapping("key.imtweakin.sort", InputConstants.KEY_R, KEY_CATEGORY)),
+			KeyMappingHelper.registerKeyMapping(new KeyMapping("key.imtweakin.lock_slot", InputConstants.KEY_K, KEY_CATEGORY))
+		);
+		// Unbound by default: it rearranges the inventory, so it should only happen when asked for.
+		hotbarSwapKey = KeyMappingHelper.registerKeyMapping(
+			new KeyMapping("key.imtweakin.hotbar_swap", InputConstants.UNKNOWN.getValue(), KEY_CATEGORY)
+		);
+		ItemTooltipCallback.EVENT.register(TooltipExtras::append);
+		ClientTooltipComponentCallback.EVENT.register(TooltipPreviews::create);
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, minecraft) -> InventorySort.clearCache());
+
 		HudManager.init();
 
 		ClientTickEvents.END_CLIENT_TICK.register(minecraft -> {
@@ -81,6 +105,10 @@ public final class ImTweakinClient implements ClientModInitializer {
 				if (minecraft.gui.screen() == null) {
 					minecraft.gui.setScreen(new SeedMapScreen(null));
 				}
+			}
+
+			while (hotbarSwapKey.consumeClick()) {
+				HotbarSwap.swap(minecraft);
 			}
 
 			CameraControl.tick(minecraft);

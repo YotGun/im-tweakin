@@ -5,6 +5,10 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.yotgun.imtweakin.client.config.Modules;
 import dev.yotgun.imtweakin.client.feature.EffectVisuals;
 import dev.yotgun.imtweakin.client.feature.FoodInfo;
+import dev.yotgun.imtweakin.client.feature.inventory.ItemBars;
+import com.llamalad7.mixinextras.sugar.Local;
+import net.minecraft.client.gui.Font;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -74,5 +78,19 @@ abstract class HudMixin {
 	@Inject(method = "extractFood", at = @At("TAIL"))
 	private void imtweakin$foodEnd(final GuiGraphicsExtractor graphics, final Player player, final int yLineBase, final int xRight, final CallbackInfo ci) {
 		FoodInfo.end(graphics, player);
+	}
+
+	/** #58 Hotbar item count: hotbar items show how many of them are in the whole inventory. */
+	@WrapOperation(method = "extractSlot", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;itemDecorations(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;II)V"))
+	private void imtweakin$hotbarCount(
+		final GuiGraphicsExtractor graphics, final Font font, final ItemStack stack, final int x, final int y, final Operation<Void> original,
+		@Local(argsOnly = true) final Player player
+	) {
+		String total = ItemBars.hotbarCount(player, stack);
+		if (total == null) {
+			original.call(graphics, font, stack, x, y);
+		} else {
+			graphics.itemDecorations(font, stack, x, y, total);
+		}
 	}
 }

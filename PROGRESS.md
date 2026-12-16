@@ -38,7 +38,7 @@ These apply to every feature. Re-check them at the end of each phase.
 | 1 | Settings system, Minecraft-style menu, Vanilla & PvP presets, Mod Menu, open-menu keybind | **Done** (2026-12-15) |
 | 2 | PvP visuals (1–18, except 9), PvP HUD (19–32) and the HUD editor (41) | **Done** (2026-12-16) |
 | 3 | General HUD (33–40), Camera (42–48, freecam) and hide hand while zoomed (9) | **Done** (2026-12-16) |
-| 4 | Inventory & items (49–60), including the split-stack shift-click bug fix | Not started |
+| 4 | Inventory & items (49–60), including the split-stack shift-click bug fix | **Done** (2026-12-16) |
 | 5 | Survival QoL (61–75) | Not started |
 | 6 | Automation (77, autoclicker) | **Done** (2026-12-16) |
 
@@ -135,19 +135,20 @@ All HUD elements are positioned with the HUD editor (41).
 
 ### Inventory & items
 
-- [~] **49. Shulker box preview** — contents in the tooltip. Same for the **ender chest**, using a client-side cache of its contents seen when it was last opened.
-- [~] **50. Map preview in tooltip**
-- [~] **51. Inventory sorting**
-- [~] **52. Mouse tweaks** — drag to move stacks, scroll to transfer, shift-drag. Each tweak has its own option.
-  - [ ] **Bug fix (always on, no toggle):** after splitting a stack with right-click, placing the half with left-click and then shift-clicking quickly, *both* stacks get moved instead of only the clicked one. Investigate (likely the double-click "collect/move all" logic) and fix.
-- [~] **53. Item & slot lock** — prevent dropping/throwing chosen items.
-- [~] **54. Durability bar colors** — custom colors, always visible, special colors for selected items.
-- [~] **55. Enchantment & repair cost in tooltips**
-- [~] **56. Food & potion info in tooltips**
-- [~] **57. Item pickup notifications**
-- [~] **58. Better hotbar** — how many of the held item are left in the inventory.
-- [~] **59. Container search**
-- [~] **60. Hotbar swap rows** — key to swap the hotbar with an inventory row.
+- [x] **49. Shulker box preview** — contents in the tooltip, drawn with the vanilla shulker box texture and tinted for dyed boxes. Same for the **ender chest**, using a client-side cache of its contents saved when it was last opened (`config/imtweakin-data.json`, one entry per world or server). Options: require Shift, ender chest preview. Before the ender chest has been opened, its tooltip says to open it once.
+- [x] **50. Map preview in tooltip** — the map drawn on the vanilla map background, with a scale slider.
+- [x] **51. Inventory sorting** — sort key (default R, over the part to sort) and small sort buttons beside the container and the inventory. Merges stacks first, then sorts in creative-inventory order (or by name). Works on chests, barrels, shulker boxes, dispensers, droppers and hoppers; the hotbar and locked slots are left alone. Uses normal slot clicks, so it also works on servers.
+- [x] **52. Mouse tweaks** — drag to gather the same item onto the cursor, scroll over a stack to move one item to the other side (down) or pull one back (up), shift-drag to shift-click every stack you drag over. Each tweak has its own option. In the player inventory, scrolling moves between the main inventory and the hotbar.
+  - [x] **Bug fix (always on, no toggle):** after splitting a stack with right-click, placing the half with left-click and then shift-clicking it quickly, vanilla counted the two clicks as a shift + double-click and moved *every* stack of that item. Now a shift + double-click only counts if the first click was a shift-click too.
+- [x] **53. Item & slot lock** — lock key (default K) over a slot toggles a lock (shown with the vanilla lock icon). Locked slots can't be dropped with Q or thrown out of the inventory; with "Prevent Moving" they can't be clicked, swapped or shift-clicked either. Locks are saved and are per slot, not per world.
+- [x] **54. Durability bar colors** — custom full/empty colors (fading around the colour wheel the short way), Always Show for undamaged tools, and a special full colour for a list of items (elytra, mace and trident by default).
+- [x] **55. Enchantment & repair cost in tooltips** — "Sharpness III / V" and the anvil repair cost (red when it would be "Too Expensive!").
+- [x] **56. Food & potion info in tooltips** — hunger and saturation, and the effects of food like golden apples and suspicious stew (with chance and duration).
+- [x] **57. Item pickup notifications** — "+20 Cobblestone" with the item's icon, merged per item, fading out; HUD element with duration and line options. Uses the server's pickup packet, so it works in multiplayer.
+- [x] **58. Better hotbar** — the hotbar shows how many of a stackable item you have in the whole inventory when that is more than the stack.
+- [x] **59. Container search** — a search box in container screens that dims every slot that doesn't match (name, item ID or enchantment).
+- [x] **60. Hotbar swap rows** — key (unbound by default) to swap the hotbar with the top, middle or bottom row, or Cycle: every row moves down one, so four presses bring everything back. Columns with a locked slot are skipped when "Prevent Moving" is on.
+- *Not tested yet:* real mouse drags, scrolling and key presses by hand (the test called the same code with simulated mouse positions), the sort buttons on dispensers/hoppers, shulker boxes opened as containers, and multiplayer.
 
 ### Survival QoL
 
@@ -191,4 +192,6 @@ All HUD elements are positioned with the HUD editor (41).
 - Phase 3 was tested in game with a temporary script in a flat test world: screenshots of every new HUD element, boss bars, the food preview and saturation, both light overlay modes, chunk borders and slime chunks, zoom (hand hidden), freelook, freecam, third person (distance and right shoulder), both fullbright modes, cloud height and the seed map; plus log checks for zoom easing, scroll zoom and reset, freelook not turning the player, freecam not moving the player, F5 skipping the front view, and fog distances at 100%, 50% and off.
 - The new keys (zoom C, freelook Left Alt, freecam F4) share keys with vanilla actions; Minecraft allows that and both run. Change them in Controls if needed.
 - Sodium: overlays (light level, chunk borders, slime chunks) are drawn through vanilla's gizmo system, and fog/lightmap/camera changes are small mixins, so nothing replaces a renderer. *Not tested yet* with Sodium installed.
+- Phase 4 was tested in game with a temporary script in a flat test world: screenshots of the hotbar count and durability colors, the sword (max levels, repair cost), golden apple (food and effects), shulker box, map, ender chest (before and after opening) and elytra tooltips, sort buttons, the search box (by name and by enchantment), the lock icon and the pickup HUD; plus log checks for sorting the inventory and a chest, scroll transfer both ways, drag gathering, shift-drag, the split-stack fix, locked slots blocking Q and clicks, and hotbar cycling.
+- Vanilla 26.4 quirk (left alone): shift + double-click only moves the other stacks if the first click didn't empty the slot, because the second click lands on an empty slot.
 - TODO: `icon.png` is still the template's "Mod ID" placeholder. Needs a real icon.

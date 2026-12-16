@@ -8,6 +8,7 @@ import dev.yotgun.imtweakin.client.config.Choices.DurabilityDisplay;
 import dev.yotgun.imtweakin.client.config.Choices.FullbrightMode;
 import dev.yotgun.imtweakin.client.config.Choices.HealthStyle;
 import dev.yotgun.imtweakin.client.config.Choices.HealthTargets;
+import dev.yotgun.imtweakin.client.config.Choices.HotbarRow;
 import dev.yotgun.imtweakin.client.config.Choices.HudLayout;
 import dev.yotgun.imtweakin.client.config.Choices.KeyMode;
 import dev.yotgun.imtweakin.client.config.Choices.LightOverlayMode;
@@ -312,60 +313,64 @@ public final class Modules {
 	// =====================================================================================================
 
 	// 49
-	public static final Module SHULKER_PREVIEW = module("shulker_preview", Category.INVENTORY);
+	public static final Module SHULKER_PREVIEW = module("shulker_preview", Category.INVENTORY).implemented();
 	public static final BoolSetting SHULKER_PREVIEW_SHIFT = SHULKER_PREVIEW.toggle("require_shift", false);
 	public static final BoolSetting SHULKER_PREVIEW_ENDER = SHULKER_PREVIEW.toggle("ender_chest", true);
 
 	// 50
-	public static final Module MAP_PREVIEW = module("map_preview", Category.INVENTORY);
+	public static final Module MAP_PREVIEW = module("map_preview", Category.INVENTORY).implemented();
 	public static final SliderSetting MAP_PREVIEW_SCALE = MAP_PREVIEW.slider("scale", 1.0, 0.5, 2.0, 0.05, ValueFormat.PERCENT);
 
 	// 51
-	public static final Module INVENTORY_SORT = module("inventory_sort", Category.INVENTORY);
+	public static final Module INVENTORY_SORT = module("inventory_sort", Category.INVENTORY).implemented();
 	public static final ChoiceSetting<SortOrder> INVENTORY_SORT_ORDER = INVENTORY_SORT.choice("order", SortOrder.CREATIVE_ORDER);
 	public static final BoolSetting INVENTORY_SORT_BUTTON = INVENTORY_SORT.toggle("button", true);
 
 	// 52 (the split-stack shift-click bug fix is always on and has no setting)
-	public static final Module MOUSE_TWEAKS = module("mouse_tweaks", Category.INVENTORY);
+	public static final Module MOUSE_TWEAKS = module("mouse_tweaks", Category.INVENTORY).implemented();
 	public static final BoolSetting MOUSE_TWEAKS_DRAG = MOUSE_TWEAKS.toggle("drag_move", true);
 	public static final BoolSetting MOUSE_TWEAKS_SCROLL = MOUSE_TWEAKS.toggle("scroll_transfer", true);
 	public static final BoolSetting MOUSE_TWEAKS_SHIFT_DRAG = MOUSE_TWEAKS.toggle("shift_drag", true);
 
 	// 53
-	public static final Module ITEM_LOCK = module("item_lock", Category.INVENTORY);
+	public static final Module ITEM_LOCK = module("item_lock", Category.INVENTORY).implemented();
 	public static final BoolSetting ITEM_LOCK_DROP = ITEM_LOCK.toggle("prevent_drop", true);
 	public static final BoolSetting ITEM_LOCK_MOVE = ITEM_LOCK.toggle("prevent_move", false);
 
 	// 54
-	public static final Module DURABILITY_COLORS = module("durability_colors", Category.INVENTORY);
+	public static final Module DURABILITY_COLORS = module("durability_colors", Category.INVENTORY).implemented();
 	public static final ColorSetting DURABILITY_COLORS_FULL = DURABILITY_COLORS.color("full", 0xFF00FF00, false);
 	public static final ColorSetting DURABILITY_COLORS_EMPTY = DURABILITY_COLORS.color("empty", 0xFFFF0000, false);
 	public static final BoolSetting DURABILITY_COLORS_ALWAYS = DURABILITY_COLORS.toggle("always_show", false);
 	public static final BoolSetting DURABILITY_COLORS_SPECIAL = DURABILITY_COLORS.toggle("special_items", true);
+	public static final TextSetting DURABILITY_COLORS_SPECIAL_LIST = DURABILITY_COLORS.text("special_list", "minecraft:elytra, minecraft:mace, minecraft:trident", 256);
+	public static final ColorSetting DURABILITY_COLORS_SPECIAL_COLOR = DURABILITY_COLORS.color("special_color", 0xFFAA55FF, false);
 
 	// 55
-	public static final Module TOOLTIP_COSTS = module("tooltip_costs", Category.INVENTORY);
+	public static final Module TOOLTIP_COSTS = module("tooltip_costs", Category.INVENTORY).implemented();
 	public static final BoolSetting TOOLTIP_COSTS_REPAIR = TOOLTIP_COSTS.toggle("repair_cost", true);
 	public static final BoolSetting TOOLTIP_COSTS_ENCHANT = TOOLTIP_COSTS.toggle("enchant_levels", true);
 
 	// 56
-	public static final Module TOOLTIP_INFO = module("tooltip_info", Category.INVENTORY);
+	public static final Module TOOLTIP_INFO = module("tooltip_info", Category.INVENTORY).implemented();
 	public static final BoolSetting TOOLTIP_INFO_FOOD = TOOLTIP_INFO.toggle("food", true);
 	public static final BoolSetting TOOLTIP_INFO_POTION = TOOLTIP_INFO.toggle("potion", true);
 
 	// 57
-	public static final Module PICKUP_NOTIFICATIONS = module("pickup_notifications", Category.INVENTORY);
+	public static final Module PICKUP_NOTIFICATIONS = module("pickup_notifications", Category.INVENTORY).implemented();
 	public static final SliderSetting PICKUP_NOTIFICATIONS_DURATION = PICKUP_NOTIFICATIONS.slider("duration", 3.0, 1.0, 10.0, 0.5, ValueFormat.SECONDS);
 	public static final SliderSetting PICKUP_NOTIFICATIONS_LINES = PICKUP_NOTIFICATIONS.slider("max_lines", 5.0, 1.0, 10.0, 1.0, ValueFormat.INTEGER);
+	public static final HudPosition PICKUP_NOTIFICATIONS_POSITION = PICKUP_NOTIFICATIONS.hud(1.0, 0.62);
 
 	// 58
-	public static final Module HOTBAR_COUNT = module("hotbar_count", Category.INVENTORY);
+	public static final Module HOTBAR_COUNT = module("hotbar_count", Category.INVENTORY).implemented();
 
 	// 59
-	public static final Module CONTAINER_SEARCH = module("container_search", Category.INVENTORY);
+	public static final Module CONTAINER_SEARCH = module("container_search", Category.INVENTORY).implemented();
 
 	// 60
-	public static final Module HOTBAR_SWAP = module("hotbar_swap", Category.INVENTORY);
+	public static final Module HOTBAR_SWAP = module("hotbar_swap", Category.INVENTORY).implemented();
+	public static final ChoiceSetting<HotbarRow> HOTBAR_SWAP_ROW = HOTBAR_SWAP.choice("row", HotbarRow.CYCLE);
 
 	// =====================================================================================================
 	// Survival

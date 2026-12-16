@@ -31,6 +31,8 @@ public final class Choices {
 
 	public enum SortOrder { CREATIVE_ORDER, NAME }
 
+	public enum HotbarRow { CYCLE, TOP, MIDDLE, BOTTOM }
+
 	public enum ClickerMode { WHEN_READY, FIXED_CPS }
 
 	public enum ClickerButton { LEFT, RIGHT }
