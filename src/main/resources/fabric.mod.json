@@ -1,0 +1,29 @@
+{
+	"schemaVersion": 1,
+	"id": "imtweakin",
+	"version": "${version}",
+	"name": "I'm Tweakin",
+	"description": "Useful quality-of-life tweaks for Minecraft players.",
+	"authors": [
+		"YotGun"
+	],
+	"contact": {
+		"sources": "https://github.com/YotGun/im-tweakin",
+		"issues": "https://github.com/YotGun/im-tweakin/issues"
+	},
+	"icon": "assets/imtweakin/icon.png",
+	"environment": "*",
+	"entrypoints": {},
+	"mixins": [
+		"imtweakin.mixins.json",
+		{
+			"config": "imtweakin.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=${loader_version}",
+		"minecraft": "~${minecraft_version}",
+		"java": ">=25"
+	}
+}

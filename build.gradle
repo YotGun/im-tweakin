@@ -1,0 +1,53 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+base {
+	archivesName = project.archives_base_name
+}
+
+// No extra repositories: this mod intentionally has no dependencies beyond
+// Minecraft and Fabric Loader (no Fabric API, no other libraries).
+
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		"imtweakin" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+dependencies {
+	// Versions live in gradle.properties
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+}
+
+processResources {
+	def props = [
+		version          : project.version,
+		minecraft_version: project.minecraft_version,
+		loader_version   : project.loader_version
+	]
+	inputs.properties props
+
+	filesMatching("fabric.mod.json") {
+		expand props
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.encoding = "UTF-8"
+}
+
+java {
+	withSourcesJar()
+
+	// Minecraft 26.3 runs on Java 25. Gradle picks a matching JDK automatically.
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(25)
+	}
+}
