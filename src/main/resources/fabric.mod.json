@@ -13,8 +13,15 @@
 	},
 	"license": "GPL-3.0-only",
 	"icon": "assets/imtweakin/icon.png",
-	"environment": "*",
-	"entrypoints": {},
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"dev.yotgun.imtweakin.client.ImTweakinClient"
+		],
+		"modmenu": [
+			"dev.yotgun.imtweakin.client.compat.ModMenuIntegration"
+		]
+	},
 	"mixins": [
 		"imtweakin.mixins.json",
 		{
@@ -27,5 +34,8 @@
 		"minecraft": "~${minecraft_version}",
 		"java": ">=25",
 		"fabric-api": "*"
+	},
+	"suggests": {
+		"modmenu": "*"
 	}
 }

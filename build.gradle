@@ -6,8 +6,14 @@ base {
 	archivesName = project.archives_base_name
 }
 
-// No extra repositories needed: Loom already provides the Fabric maven,
-// which hosts Fabric API. The only dependency is Fabric API.
+repositories {
+	// Mod Menu (optional integration, not required at runtime)
+	maven {
+		name = "Terraformers"
+		url = "https://maven.terraformersmc.com/releases/"
+		content { includeGroup "com.terraformersmc" }
+	}
+}
 
 loom {
 	splitEnvironmentSourceSets()
@@ -27,6 +33,11 @@ dependencies {
 
 	// Fabric API: events, keybindings, HUD rendering, commands, networking, etc.
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Mod Menu: compiled against for the config-screen integration, and loaded in the
+	// dev client for testing. Players do not need it installed.
+	compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+	localRuntime "com.terraformersmc:modmenu:${project.modmenu_version}"
 }
 
 processResources {
