@@ -25,4 +25,8 @@ Open the folder in IntelliJ IDEA (recommended, with the Minecraft Development pl
 - `src/main/` — common code (runs on client and server), mixins in `dev.yotgun.imtweakin.mixin`
 - `src/client/` — client-only code, mixins in `dev.yotgun.imtweakin.client.mixin`
 
-Since Fabric API is not used, all hooks into the game are done with Mixins.
+Use Fabric API events and helpers where they exist; fall back to Mixins for anything Fabric API doesn't cover.
+
+## License
+
+Licensed under the [GNU General Public License v3.0](LICENSE).

@@ -6,8 +6,8 @@ base {
 	archivesName = project.archives_base_name
 }
 
-// No extra repositories: this mod intentionally has no dependencies beyond
-// Minecraft and Fabric Loader (no Fabric API, no other libraries).
+// No extra repositories needed: Loom already provides the Fabric maven,
+// which hosts Fabric API. The only dependency is Fabric API.
 
 loom {
 	splitEnvironmentSourceSets()
@@ -24,13 +24,17 @@ dependencies {
 	// Versions live in gradle.properties
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+	// Fabric API: events, keybindings, HUD rendering, commands, networking, etc.
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 }
 
 processResources {
 	def props = [
 		version          : project.version,
 		minecraft_version: project.minecraft_version,
-		loader_version   : project.loader_version
+		loader_version   : project.loader_version,
+		fabric_api_version: project.fabric_api_version
 	]
 	inputs.properties props
 
@@ -41,6 +45,15 @@ processResources {
 
 tasks.withType(JavaCompile).configureEach {
 	it.options.encoding = "UTF-8"
+}
+
+jar {
+	def projectName = project.name
+	inputs.property "projectName", projectName
+
+	from("LICENSE") {
+		rename { "${it}_$projectName" }
+	}
 }
 
 java {
