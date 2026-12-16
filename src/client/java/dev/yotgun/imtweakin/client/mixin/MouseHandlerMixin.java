@@ -1,9 +1,16 @@
 package dev.yotgun.imtweakin.client.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import dev.yotgun.imtweakin.client.feature.CameraControl;
 import dev.yotgun.imtweakin.client.feature.CombatTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
+import net.minecraft.client.ScrollWheelHandler;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.player.LocalPlayer;
+import org.joml.Vector2i;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -11,7 +18,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Counts clicks for the CPS display (#26, #27). Only clicks in game count, not clicks in menus. */
+/**
+ * Counts clicks for the CPS display (#26, #27); only clicks in game count, not clicks in menus.
+ * Mouse look for Zoom (42), Freelook (43) and Freecam, and scrolling to change the zoom.
+ */
 @Mixin(MouseHandler.class)
 abstract class MouseHandlerMixin {
 	@Shadow
@@ -23,5 +33,29 @@ abstract class MouseHandlerMixin {
 		if (action == 1 && handle == this.minecraft.getWindow().handle() && this.minecraft.gui.screen() == null && this.minecraft.gui.overlay() == null) {
 			CombatTracker.click(button.button());
 		}
+	}
+
+	/** Freelook and freecam turn the camera instead of the player; zoom turns slower the further in it is. */
+	@WrapOperation(method = "turnPlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"))
+	private void imtweakin$turn(final LocalPlayer player, final double dx, final double dy, final Operation<Void> original) {
+		if (!CameraControl.turn(dx, dy)) {
+			double scale = CameraControl.sensitivity();
+			original.call(player, dx * scale, dy * scale);
+		}
+	}
+
+	@ModifyExpressionValue(method = "turnPlayer", at = @At(value = "FIELD", target = "Lnet/minecraft/client/Options;smoothCamera:Z"))
+	private boolean imtweakin$zoomSmoothCamera(final boolean smooth) {
+		return smooth || CameraControl.smoothCamera();
+	}
+
+	/** While zoomed, the scroll wheel changes the zoom instead of the hotbar slot. */
+	@WrapOperation(method = "onScroll", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/ScrollWheelHandler;onMouseScroll(DD)Lorg/joml/Vector2i;"))
+	private Vector2i imtweakin$zoomScroll(final ScrollWheelHandler handler, final double x, final double y, final Operation<Vector2i> original) {
+		if (CameraControl.scroll(y)) {
+			return new Vector2i(0, 0);
+		}
+
+		return original.call(handler, x, y);
 	}
 }

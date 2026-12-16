@@ -83,7 +83,7 @@ public final class Modules {
 	public static final SliderSetting HELD_OFF_ROLL = HELD_ITEMS.slider("off_roll", 0.0, -180.0, 180.0, 1.0, ValueFormat.DEGREES);
 
 	// 9
-	public static final Module HIDE_HAND_ZOOM = module("hide_hand_zoom", Category.PVP_VISUALS);
+	public static final Module HIDE_HAND_ZOOM = module("hide_hand_zoom", Category.PVP_VISUALS).implemented();
 
 	// 10
 	public static final Module PUMPKIN_BLUR = module("pumpkin_blur", Category.PVP_VISUALS).pvp().implemented();
@@ -226,41 +226,45 @@ public final class Modules {
 	// =====================================================================================================
 
 	// 33
-	public static final Module COORDINATES = module("coordinates", Category.HUD);
+	public static final Module COORDINATES = module("coordinates", Category.HUD).implemented();
+	public static final HudPosition COORDINATES_POSITION = COORDINATES.hud(0.0, 0.72);
 	public static final BoolSetting COORDINATES_DIRECTION = COORDINATES.toggle("direction", true);
 	public static final BoolSetting COORDINATES_BIOME = COORDINATES.toggle("biome", false);
 	public static final BoolSetting COORDINATES_NETHER = COORDINATES.toggle("nether", true);
 
 	// 34
-	public static final Module FPS = module("fps", Category.HUD);
+	public static final Module FPS = module("fps", Category.HUD).implemented();
+	public static final HudPosition FPS_POSITION = FPS.hud(0.22, 0.0);
 
 	// 35
-	public static final Module CLOCK = module("clock", Category.HUD);
+	public static final Module CLOCK = module("clock", Category.HUD).implemented();
+	public static final HudPosition CLOCK_POSITION = CLOCK.hud(0.75, 0.0);
 	public static final BoolSetting CLOCK_DAY = CLOCK.toggle("day", true);
 	public static final ChoiceSetting<ClockFormat> CLOCK_FORMAT = CLOCK.choice("format", ClockFormat.TWENTY_FOUR_HOUR);
 
 	// 36
-	public static final Module SPEED = module("speed", Category.HUD);
+	public static final Module SPEED = module("speed", Category.HUD).implemented();
+	public static final HudPosition SPEED_POSITION = SPEED.hud(0.0, 0.85);
 	public static final ChoiceSetting<SpeedUnit> SPEED_UNIT = SPEED.choice("unit", SpeedUnit.BLOCKS_PER_SECOND);
 	public static final BoolSetting SPEED_VERTICAL = SPEED.toggle("vertical", false);
 
 	// 37
-	public static final Module FOOD_INFO = module("food_info", Category.HUD);
+	public static final Module FOOD_INFO = module("food_info", Category.HUD).implemented();
 	public static final BoolSetting FOOD_INFO_SATURATION = FOOD_INFO.toggle("saturation", true);
 	public static final BoolSetting FOOD_INFO_PREVIEW = FOOD_INFO.toggle("preview", true);
 
 	// 38
-	public static final Module LIGHT_OVERLAY = module("light_overlay", Category.HUD);
+	public static final Module LIGHT_OVERLAY = module("light_overlay", Category.HUD).implemented();
 	public static final SliderSetting LIGHT_OVERLAY_RANGE = LIGHT_OVERLAY.slider("range", 16.0, 4.0, 32.0, 1.0, ValueFormat.BLOCKS);
 	public static final ChoiceSetting<LightOverlayMode> LIGHT_OVERLAY_MODE = LIGHT_OVERLAY.choice("mode", LightOverlayMode.SPAWNABLE);
 
 	// 39
-	public static final Module CHUNK_BORDERS = module("chunk_borders", Category.HUD);
+	public static final Module CHUNK_BORDERS = module("chunk_borders", Category.HUD).implemented();
 	public static final BoolSetting CHUNK_BORDERS_SLIME = CHUNK_BORDERS.toggle("slime_chunks", true);
 	public static final TextSetting CHUNK_BORDERS_SEED = CHUNK_BORDERS.text("seed", "", 32);
 
 	// 40
-	public static final Module BOSS_BARS = module("boss_bars", Category.HUD);
+	public static final Module BOSS_BARS = module("boss_bars", Category.HUD).implemented();
 	public static final SliderSetting BOSS_BARS_SCALE = BOSS_BARS.slider("scale", 0.75, 0.25, 1.0, 0.05, ValueFormat.PERCENT);
 	public static final BoolSetting BOSS_BARS_COMPACT = BOSS_BARS.toggle("compact", true);
 
@@ -269,21 +273,21 @@ public final class Modules {
 	// =====================================================================================================
 
 	// 42
-	public static final Module ZOOM = module("zoom", Category.CAMERA);
+	public static final Module ZOOM = module("zoom", Category.CAMERA).implemented();
 	public static final SliderSetting ZOOM_LEVEL = ZOOM.slider("level", 4.0, 1.5, 10.0, 0.5, ValueFormat.MULTIPLIER);
 	public static final BoolSetting ZOOM_SCROLL = ZOOM.toggle("scroll", true);
 	public static final BoolSetting ZOOM_SMOOTH = ZOOM.toggle("smooth_camera", true);
 
 	// 43
-	public static final Module FREELOOK = module("freelook", Category.CAMERA);
+	public static final Module FREELOOK = module("freelook", Category.CAMERA).implemented();
 	public static final ChoiceSetting<KeyMode> FREELOOK_MODE = FREELOOK.choice("mode", KeyMode.HOLD);
 
 	// Extra
-	public static final Module FREECAM = module("freecam", Category.CAMERA);
+	public static final Module FREECAM = module("freecam", Category.CAMERA).implemented();
 	public static final SliderSetting FREECAM_SPEED = FREECAM.slider("speed", 1.0, 0.1, 5.0, 0.1, ValueFormat.MULTIPLIER);
 
 	// 44
-	public static final Module FULLBRIGHT = module("fullbright", Category.CAMERA);
+	public static final Module FULLBRIGHT = module("fullbright", Category.CAMERA).implemented();
 	public static final ChoiceSetting<FullbrightMode> FULLBRIGHT_MODE = FULLBRIGHT.choice("mode", FullbrightMode.GAMMA);
 
 	// 45 (vanilla setting)
@@ -291,14 +295,14 @@ public final class Modules {
 	public static final VanillaOptionSetting FOV_EFFECTS_SCALE = FOV_EFFECTS.vanilla("scale", options -> options.fovEffectScale());
 
 	// 46, 47
-	public static final Module THIRD_PERSON = module("third_person", Category.CAMERA);
+	public static final Module THIRD_PERSON = module("third_person", Category.CAMERA).implemented();
 	public static final SliderSetting THIRD_PERSON_DISTANCE = THIRD_PERSON.slider("distance", 4.0, 1.0, 16.0, 0.5, ValueFormat.BLOCKS);
 	public static final SliderSetting THIRD_PERSON_SHOULDER = THIRD_PERSON.slider("shoulder", 0.0, -2.0, 2.0, 0.1, ValueFormat.BLOCKS);
 	public static final BoolSetting THIRD_PERSON_NO_CLIP = THIRD_PERSON.toggle("no_clip", true);
 	public static final BoolSetting THIRD_PERSON_SKIP_FRONT = THIRD_PERSON.toggle("skip_front", true);
 
 	// 48
-	public static final Module SKY = module("sky", Category.CAMERA);
+	public static final Module SKY = module("sky", Category.CAMERA).implemented();
 	public static final SliderSetting SKY_CLOUD_HEIGHT = SKY.slider("cloud_height", 192.0, 64.0, 384.0, 1.0, ValueFormat.INTEGER);
 	public static final SliderSetting SKY_FOG = SKY.slider("fog", 0.0, 0.0, 1.0, 0.01, ValueFormat.PERCENT_OR_OFF);
 	public static final VanillaOptionSetting SKY_CLOUDS = SKY.vanilla("clouds", options -> options.cloudStatus());

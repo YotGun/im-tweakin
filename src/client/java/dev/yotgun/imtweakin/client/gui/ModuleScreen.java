@@ -1,6 +1,7 @@
 package dev.yotgun.imtweakin.client.gui;
 
 import dev.yotgun.imtweakin.client.config.Module;
+import dev.yotgun.imtweakin.client.config.Modules;
 import dev.yotgun.imtweakin.client.config.Setting;
 import java.util.ArrayList;
 import java.util.List;
@@ -49,6 +50,13 @@ public final class ModuleScreen extends TweakScreen {
 			this.addRows(List.of(Button.builder(
 				Component.translatable("imtweakin.gui.open", Component.translatable("imtweakin.gui.hud_layout")),
 				button -> this.minecraft.gui.setScreen(new HudEditorScreen(this))
+			).width(310).build()));
+		}
+
+		if (this.module == Modules.CHUNK_BORDERS) {
+			this.addRows(List.of(Button.builder(
+				Component.translatable("imtweakin.gui.open", Component.translatable("imtweakin.gui.seed_map")),
+				button -> this.minecraft.gui.setScreen(new SeedMapScreen(this))
 			).width(310).build()));
 		}
 

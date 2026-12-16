@@ -4,6 +4,11 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.yotgun.imtweakin.client.config.Modules;
 import dev.yotgun.imtweakin.client.feature.EffectVisuals;
+import dev.yotgun.imtweakin.client.feature.FoodInfo;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.world.entity.player.Player;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.player.LocalPlayer;
@@ -13,7 +18,7 @@ import net.minecraft.world.effect.MobEffect;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** Pumpkin Overlay (10), Powder Snow Overlay (11) and the nausea overlay of Clearer Potion Effects (16). */
+/** Pumpkin Overlay (10), Powder Snow Overlay (11), the nausea overlay of Clearer Potion Effects (16) and Food Info (37). */
 @Mixin(Hud.class)
 abstract class HudMixin {
 	private static final String TEXTURE_OVERLAY =
@@ -43,5 +48,31 @@ abstract class HudMixin {
 	)
 	private float imtweakin$nauseaOverlay(final LocalPlayer player, final Holder<MobEffect> effect, final float partialTicks, final Operation<Float> original) {
 		return EffectVisuals.hideNegative() ? 0.0F : original.call(player, effect, partialTicks);
+	}
+
+	@Inject(method = "extractFood", at = @At("HEAD"))
+	private void imtweakin$foodStart(final GuiGraphicsExtractor graphics, final Player player, final int yLineBase, final int xRight, final CallbackInfo ci) {
+		FoodInfo.begin(xRight, yLineBase);
+	}
+
+	/** The empty icon is drawn under every food icon, so it gives each icon's position (including the starving shake). */
+	@WrapOperation(
+		method = "extractFood",
+		at = @At(
+			value = "INVOKE",
+			target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V",
+			ordinal = 0
+		)
+	)
+	private void imtweakin$foodIcon(
+		final GuiGraphicsExtractor graphics, final GuiPipeline pipeline, final Identifier sprite, final int x, final int y, final int w, final int h, final Operation<Void> original
+	) {
+		original.call(graphics, pipeline, sprite, x, y, w, h);
+		FoodInfo.icon(x, y);
+	}
+
+	@Inject(method = "extractFood", at = @At("TAIL"))
+	private void imtweakin$foodEnd(final GuiGraphicsExtractor graphics, final Player player, final int yLineBase, final int xRight, final CallbackInfo ci) {
+		FoodInfo.end(graphics, player);
 	}
 }

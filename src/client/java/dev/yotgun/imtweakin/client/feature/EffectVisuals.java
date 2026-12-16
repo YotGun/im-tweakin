@@ -37,6 +37,11 @@ public final class EffectVisuals {
 	 * Pushes an environment's fog out towards the render distance. At strength 1 the fog is unchanged; at 0 it
 	 * starts at the render distance, so only the normal distance fog is left.
 	 */
+	/** Distance fog strength from Clouds & Fog (48): 1 is vanilla, 0 is none. */
+	public static float skyFog() {
+		return Modules.SKY.enabled() ? Modules.SKY_FOG.getFloat() : 1.0F;
+	}
+
 	public static void thin(final FogData fog, final float strength, final float renderDistance) {
 		if (strength >= 1.0F) {
 			return;

@@ -4,6 +4,10 @@ import dev.yotgun.imtweakin.ImTweakin;
 import dev.yotgun.imtweakin.client.config.HudPosition;
 import dev.yotgun.imtweakin.client.gui.HudEditorScreen;
 import dev.yotgun.imtweakin.client.hud.element.ArmorHud;
+import dev.yotgun.imtweakin.client.hud.element.ClockHud;
+import dev.yotgun.imtweakin.client.hud.element.CoordinatesHud;
+import dev.yotgun.imtweakin.client.hud.element.FpsHud;
+import dev.yotgun.imtweakin.client.hud.element.SpeedHud;
 import dev.yotgun.imtweakin.client.hud.element.AttackCooldownHud;
 import dev.yotgun.imtweakin.client.hud.element.ComboReachHud;
 import dev.yotgun.imtweakin.client.hud.element.CooldownHud;
@@ -39,7 +43,11 @@ public final class HudManager {
 		new KeystrokesHud(),
 		new ComboReachHud(),
 		new TargetInfoHud(),
-		new PingTpsHud()
+		new PingTpsHud(),
+		new CoordinatesHud(),
+		new FpsHud(),
+		new ClockHud(),
+		new SpeedHud()
 	);
 
 	private HudManager() {
@@ -49,6 +57,7 @@ public final class HudManager {
 		// Below the chat, so chat, titles and the tab list stay on top, like the rest of the vanilla HUD.
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath(ImTweakin.MOD_ID, "hud"), HudManager::extract);
 		HudElementRegistry.replaceElement(VanillaHudElements.MOB_EFFECTS, HideableElement::new);
+		HudElementRegistry.replaceElement(VanillaHudElements.BOSS_BAR, ScaledBossBars::new);
 	}
 
 	public static List<HudModule> elements() {
@@ -115,6 +124,31 @@ public final class HudManager {
 			if (!(Modules.POTION_HUD.enabled() && Modules.POTION_HUD_HIDE_VANILLA.get())) {
 				this.original.extractRenderState(graphics);
 			}
+		}
+	}
+
+	/** Boss Bars (40): the vanilla boss bars, scaled down around the top middle of the screen. */
+	private record ScaledBossBars(HudElement original) implements HudElement {
+		@Override
+		public void update(final DeltaTracker deltaTracker) {
+			this.original.update(deltaTracker);
+		}
+
+		@Override
+		public void extractRenderState(final GuiGraphicsExtractor graphics) {
+			float scale = Modules.BOSS_BARS.enabled() ? Modules.BOSS_BARS_SCALE.getFloat() : 1.0F;
+			if (scale >= 1.0F) {
+				this.original.extractRenderState(graphics);
+				return;
+			}
+
+			float middle = graphics.guiWidth() / 2.0F;
+			graphics.pose().pushMatrix();
+			graphics.pose().translate(middle, 0.0F);
+			graphics.pose().scale(scale);
+			graphics.pose().translate(-middle, 0.0F);
+			this.original.extractRenderState(graphics);
+			graphics.pose().popMatrix();
 		}
 	}
 }

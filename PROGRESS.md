@@ -37,7 +37,7 @@ These apply to every feature. Re-check them at the end of each phase.
 |---|---|---|
 | 1 | Settings system, Minecraft-style menu, Vanilla & PvP presets, Mod Menu, open-menu keybind | **Done** (2026-12-15) |
 | 2 | PvP visuals (1–18, except 9), PvP HUD (19–32) and the HUD editor (41) | **Done** (2026-12-16) |
-| 3 | General HUD (33–40), Camera (42–48, freecam) and hide hand while zoomed (9) | Not started |
+| 3 | General HUD (33–40), Camera (42–48, freecam) and hide hand while zoomed (9) | **Done** (2026-12-16) |
 | 4 | Inventory & items (49–60), including the split-stack shift-click bug fix | Not started |
 | 5 | Survival QoL (61–75) | Not started |
 | 6 | Automation (77, autoclicker) | **Done** (2026-12-16) |
@@ -81,7 +81,7 @@ These apply to every feature. Re-check them at the end of each phase.
 - [x] **4. Low shield** — slider for how low the held shield sits. *Not tested yet:* not compared side by side with vanilla.
 - [x] **5. Hit color** — change the red damage flash: color picker or presets, plus strength.
 - [x] **6. Held item position & scale** — move, rotate and resize first-person items, per hand. *Not tested yet:* position and rotation (scale was tested).
-- [~] **9. Hide hand while zoomed / scoped** *Moved to Phase 3 so it is built together with zoom (42).*
+- [x] **9. Hide hand while zoomed / scoped** — part of Zoom (42); the hand is also hidden in freecam. (Built in Phase 3 together with zoom.)
 - [x] **10. No pumpkin blur** — remove or fade the carved-pumpkin overlay.
 - [x] **11. No powder snow overlay** *Not tested yet.*
 - [x] **12. Less hurt camera shake** — vanilla already has *Damage Tilt* in Accessibility; link to that setting instead of duplicating it.
@@ -113,25 +113,25 @@ All HUD elements are positioned with the HUD editor (41).
 
 ### General HUD
 
-- [~] **33. Coordinates** — XYZ, facing, biome, Nether/Overworld conversion.
-- [~] **34. FPS display**
-- [~] **35. Clock & day counter** — **no** "night is coming" warning.
-- [~] **36. Speed display**
-- [~] **37. Saturation & hunger preview**
-- [~] **38. Light level overlay**
-- [~] **39. Chunk borders & slime chunks** — enter a world seed for multiplayer, or a fully built-in seed map ("built-in Chunkbase").
-- [~] **40. Better boss bars** — compact / scalable.
+- [x] **33. Coordinates** — XYZ, facing, biome, Nether/Overworld conversion (only shown in those two dimensions).
+- [x] **34. FPS display**
+- [x] **35. Clock & day counter** — 12 or 24 hour, optional day number. **No** "night is coming" warning.
+- [x] **36. Speed display** — m/s or km/h, optionally with vertical speed. Measures the vehicle when riding. *Not tested yet:* riding.
+- [x] **37. Saturation & hunger preview** — gold saturation overlay on the food bar, and a pulsing preview of what the held food will restore (uses the Hunger sprites while you have Hunger).
+- [x] **38. Light level overlay** — marks where mobs can spawn (red = always, yellow = only at night) or shows the light number on every block; range setting. Rescans every half second, capped so it stays cheap.
+- [x] **39. Chunk borders & slime chunks** — chunk borders (uses vanilla's own renderer; skipped while F3+G is on), slime chunks highlighted on the ground. In singleplayer the world seed is used automatically; in multiplayer you enter the seed. **Built-in seed map**: "Slime Chunk Map" screen (drag to pan, scroll to zoom, hover for chunk info), opened from the module screen or a key (unbound by default). *Not tested yet:* entering a seed in multiplayer; dragging and scrolling the map by hand.
+- [x] **40. Better boss bars** — compact spacing and a scale slider.
 - [x] **41. HUD editor** — drag and scale every HUD element. *Not tested yet:* dragging and scrolling by hand. (Built in Phase 2 with the PvP HUD.)
 
 ### Camera
 
-- [~] **42. Zoom** — scrolling changes the zoom level while zoomed; the level resets when you let go.
-- [~] **43. Freelook**
-- [~] **44. Fullbright**
+- [x] **42. Zoom** — hold C (vanilla also uses C for saving a toolbar, both work). Scrolling changes the zoom level while zoomed; the level resets when you let go. Smooth zoom, optional cinematic camera and lower mouse sensitivity while zoomed.
+- [x] **43. Freelook** — hold (or toggle) Left Alt to look around the player in third person without turning them.
+- [x] **44. Fullbright** — Gamma mode (max brightness) or Night Vision mode. Works the same in multiplayer, at the player's own risk.
 - [x] **45. FOV effects** — vanilla has *FOV Effects* in Accessibility; link to that setting instead of duplicating it. (Done: the slider in Camera is the vanilla option.)
-- [~] **46 + 47. Third-person camera** — camera distance, no clipping into blocks, skip the front view, shoulder offset.
-- [~] **48. Clouds & fog** — cloud height, less fog.
-- [~] **Freecam** (extra) — fly the camera away from the player.
+- [x] **46 + 47. Third-person camera** — camera distance, no clipping into blocks, skip the front view with F5, shoulder offset. *Not tested yet:* the shoulder offset next to a wall (the side offset is not collision checked).
+- [x] **48. Clouds & fog** — cloud height, less or no distance fog (water, lava and blindness fog are left alone).
+- [x] **Freecam** (extra) — F4 (vanilla's F3+F4 still works) toggles it. Fly with the movement keys, sprint to go faster; the player stands still and can't attack, use or pick blocks. *Not tested yet:* the speed setting and sprinting.
 
 ### Inventory & items
 
@@ -188,4 +188,7 @@ All HUD elements are positioned with the HUD editor (41).
 - 2026-12-16 — Phases are done in the order 6, 3, 4, 5 (Phase 6 was started first).
 - Automation keys (autoclicker, trade refresh) are unbound by default so they can never start by accident; set them in Controls → Key Binds → I'm Tweakin.
 - Phase 6 was tested in game with a temporary script: auto replant (mature wheat and nether wart replanted, young wheat left alone, seeds taken from the main inventory), autoclicker (5 full-strength hits in 3 s in When Ready mode; Fixed CPS), trade refresh (4 rerolls, then stopped on a matching book with the trade screen open).
+- Phase 3 was tested in game with a temporary script in a flat test world: screenshots of every new HUD element, boss bars, the food preview and saturation, both light overlay modes, chunk borders and slime chunks, zoom (hand hidden), freelook, freecam, third person (distance and right shoulder), both fullbright modes, cloud height and the seed map; plus log checks for zoom easing, scroll zoom and reset, freelook not turning the player, freecam not moving the player, F5 skipping the front view, and fog distances at 100%, 50% and off.
+- The new keys (zoom C, freelook Left Alt, freecam F4) share keys with vanilla actions; Minecraft allows that and both run. Change them in Controls if needed.
+- Sodium: overlays (light level, chunk borders, slime chunks) are drawn through vanilla's gizmo system, and fog/lightmap/camera changes are small mixins, so nothing replaces a renderer. *Not tested yet* with Sodium installed.
 - TODO: `icon.png` is still the template's "Mod ID" placeholder. Needs a real icon.
