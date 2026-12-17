@@ -13,12 +13,12 @@ import org.spongepowered.asm.mixin.injection.At;
 abstract class EndCrystalRendererMixin {
 	@WrapOperation(method = "submit", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;scale(FFF)V"))
 	private void imtweakin$scale(final PoseStack poseStack, final float x, final float y, final float z, final Operation<Void> original) {
-		float scale = Modules.END_CRYSTALS.enabled() ? Modules.END_CRYSTALS_SCALE.getFloat() : 1.0F;
+		float scale = Modules.NO_RENDER.enabled() ? Modules.END_CRYSTALS_SCALE.getFloat() : 1.0F;
 		original.call(poseStack, x * scale, y * scale, z * scale);
 	}
 
 	@WrapOperation(method = "submit", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/EndCrystalRenderer;getY(F)F"))
 	private float imtweakin$beamHeight(final float time, final Operation<Float> original) {
-		return original.call(Modules.END_CRYSTALS.enabled() && Modules.END_CRYSTALS_NO_BOUNCE.get() ? 0.0F : time);
+		return original.call(Modules.NO_RENDER.enabled() && Modules.END_CRYSTALS_NO_BOUNCE.get() ? 0.0F : time);
 	}
 }

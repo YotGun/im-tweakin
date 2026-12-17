@@ -73,10 +73,13 @@ public final class HealthIndicators {
 	private static Component format(final LivingEntity entity) {
 		float health = entity.getHealth();
 		float absorption = entity.getAbsorptionAmount();
-		int maxHearts = Mth.ceil(entity.getMaxHealth() / 2.0F);
-		if (Modules.HEALTH_INDICATORS_STYLE.is(HealthStyle.HEARTS) && maxHearts <= MAX_HEARTS) {
-			int full = Mth.ceil(health / 2.0F);
-			int extra = Math.min(Mth.ceil(absorption / 2.0F), MAX_HEARTS);
+		float maxHealth = Math.max(1.0F, entity.getMaxHealth());
+		if (Modules.HEALTH_INDICATORS_STYLE.is(HealthStyle.HEARTS)) {
+			// One heart is two health, up to 10 hearts; anything with more health shows 10 hearts that each stand for a tenth.
+			int maxHearts = Math.min(Mth.ceil(maxHealth / 2.0F), MAX_HEARTS);
+			float perHeart = maxHealth / maxHearts;
+			int full = Math.min(Mth.ceil(health / perHeart), maxHearts);
+			int extra = Math.min(Mth.ceil(absorption / perHeart), MAX_HEARTS);
 			MutableComponent text = Component.literal("❤".repeat(full)).withStyle(ChatFormatting.RED);
 			text.append(Component.literal("❤".repeat(Math.max(0, maxHearts - full))).withStyle(ChatFormatting.DARK_GRAY));
 			if (extra > 0) {
@@ -86,10 +89,12 @@ public final class HealthIndicators {
 			return text;
 		}
 
-		MutableComponent text = Component.literal(number(health) + " ❤").withStyle(ChatFormatting.RED);
+		MutableComponent text = Component.literal(number(health)).withStyle(ChatFormatting.RED);
 		if (absorption > 0.0F) {
 			text.append(Component.literal(" +" + number(absorption)).withStyle(ChatFormatting.GOLD));
 		}
+
+		text.append(Component.literal(" / " + number(maxHealth) + " ❤").withStyle(ChatFormatting.GRAY));
 
 		return text;
 	}

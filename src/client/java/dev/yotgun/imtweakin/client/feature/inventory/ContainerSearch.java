@@ -81,7 +81,13 @@ public final class ContainerSearch {
 
 		for (Slot slot : menu.slots) {
 			ItemStack stack = slot.getItem();
-			if (!slot.isActive() || stack.isEmpty()) {
+			if (!slot.isActive()) {
+				continue;
+			}
+
+			if (stack.isEmpty()) {
+				// Empty slots never match, so they are darkened too and only the matches stand out.
+				graphics.fill(left + slot.x, top + slot.y, left + slot.x + 16, top + slot.y + 16, 0xC0000000);
 				continue;
 			}
 

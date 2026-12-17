@@ -8,6 +8,7 @@ import dev.yotgun.imtweakin.client.feature.CooldownDurations;
 import dev.yotgun.imtweakin.client.hud.HudModule;
 import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import dev.yotgun.imtweakin.client.gui.ui.Theme;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -65,8 +66,8 @@ public final class CooldownHud extends HudModule {
 		}
 
 		this.text = duration > 0
-			? Component.translatable("imtweakin.hud.seconds", String.format(Locale.ROOT, "%.1f", this.progress * duration / 20.0F))
-			: Component.literal(Math.round(this.progress * 100.0F) + "%");
+			? Component.translatable("imtweakin.hud.seconds", value(String.format(Locale.ROOT, "%.1f", this.progress * duration / 20.0F)))
+			: value(Math.round(this.progress * 100.0F) + "%");
 		this.width = 18 + (this.style.is(CooldownStyle.BAR) ? BAR_WIDTH : this.font().width(this.text));
 		this.height = 16;
 		return true;
@@ -79,9 +80,9 @@ public final class CooldownHud extends HudModule {
 		int contentX = right ? 0 : 18;
 		graphics.item(this.icon, iconX, 0);
 		if (this.style.is(CooldownStyle.BAR)) {
-			bar(graphics, contentX, 6, BAR_WIDTH, 4, this.progress, WHITE);
+			bar(graphics, contentX, 6, BAR_WIDTH, 4, this.progress, Theme.accent());
 		} else {
-			graphics.text(this.font(), this.text, contentX, 4, WHITE, true);
+			this.text(graphics, this.text, contentX, 4, LABEL);
 		}
 	}
 }

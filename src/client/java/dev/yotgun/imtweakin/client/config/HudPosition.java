@@ -3,12 +3,9 @@ package dev.yotgun.imtweakin.client.config;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
-import java.util.List;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.screens.Screen;
 
 /**
- * Where a HUD element sits on screen. Edited in the HUD editor, not in the module's options screen.
+ * Where a HUD element sits on screen. Edited in the HUD editor, so the settings list never shows it.
  *
  * <p>{@code x} and {@code y} are fractions of the free space ({@code screen size - element size}), so
  * 0 is the left/top edge, 1 the right/bottom edge and 0.5 the centre. Elements therefore stay on screen
@@ -80,11 +77,5 @@ public final class HudPosition extends Setting {
 				this.setScale(s.getAsDouble());
 			}
 		}
-	}
-
-	/** No widgets: the HUD editor moves and resizes elements. */
-	@Override
-	public List<AbstractWidget> createWidgets(final Screen parent) {
-		return List.of();
 	}
 }

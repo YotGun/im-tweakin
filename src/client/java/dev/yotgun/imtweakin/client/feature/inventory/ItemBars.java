@@ -94,22 +94,4 @@ public final class ItemBars {
 
 		return new float[] {hue, max == 0.0F ? 0.0F : delta / max, max};
 	}
-
-	/** #58: the total of this item in the whole inventory, if it is more than the stack shows. */
-	public static @Nullable String hotbarCount(final Player player, final ItemStack stack) {
-		if (!Modules.HOTBAR_COUNT.enabled() || stack.isEmpty() || !stack.isStackable()) {
-			return null;
-		}
-
-		Inventory inventory = player.getInventory();
-		int total = 0;
-		for (int i = 0; i < inventory.getContainerSize(); i++) {
-			ItemStack other = inventory.getItem(i);
-			if (ItemStack.isSameItemSameComponents(other, stack)) {
-				total += other.getCount();
-			}
-		}
-
-		return total > stack.getCount() ? String.valueOf(total) : null;
-	}
 }

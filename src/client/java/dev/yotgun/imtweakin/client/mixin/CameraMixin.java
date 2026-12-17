@@ -41,7 +41,10 @@ abstract class CameraMixin {
 	private void imtweakin$zoom(final float partialTicks, final CallbackInfoReturnable<Float> cir) {
 		double zoom = CameraControl.zoom(partialTicks);
 		if (zoom != 1.0) {
-			cir.setReturnValue((float) (cir.getReturnValueF() / zoom));
+			float base = cir.getReturnValueF();
+			float zoomed = (float) (base / zoom);
+			CameraControl.recordFov(base, zoomed);
+			cir.setReturnValue(zoomed);
 		}
 	}
 

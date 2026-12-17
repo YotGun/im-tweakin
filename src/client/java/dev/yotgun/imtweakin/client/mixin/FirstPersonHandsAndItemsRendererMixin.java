@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState;
 import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
@@ -17,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Held Items (6) and Low Shield (4). */
+/** Held Items (6), Low Shield (4) and Short Sword. */
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
 abstract class FirstPersonHandsAndItemsRendererMixin {
 	/** Moves the whole hand (in view space) right after vanilla starts drawing it. */
@@ -55,7 +56,10 @@ abstract class FirstPersonHandsAndItemsRendererMixin {
 		}
 	}
 
-	/** Rotates and resizes only the item (not the arm), around the item itself. */
+	/**
+	 * Rotates and resizes only the item (not the arm), around the item itself. Short Sword squashes swords to a
+	 * fraction of their height, like the short-sword PvP resource packs.
+	 */
 	@Inject(
 		method = "submitArmWithItem",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/item/ItemStackRenderState;submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;III)V")
@@ -74,10 +78,17 @@ abstract class FirstPersonHandsAndItemsRendererMixin {
 		final int lightCoords,
 		final CallbackInfo ci
 	) {
-		if (!Modules.HELD_ITEMS.enabled()) {
-			return;
+		if (Modules.HELD_ITEMS.enabled()) {
+			imtweakin$heldItem(playerState, hand, poseStack);
 		}
 
+		if (Modules.SHORT_SWORD.enabled() && itemStack.is(ItemTags.SWORDS)) {
+			poseStack.scale(1.0F, Modules.SHORT_SWORD_HEIGHT.getFloat(), 1.0F);
+		}
+	}
+
+	@Unique
+	private static void imtweakin$heldItem(final PlayerRenderState playerState, final InteractionHand hand, final PoseStack poseStack) {
 		boolean main = hand == InteractionHand.MAIN_HAND;
 		float outwards = imtweakin$side(playerState, hand);
 		float pitch = (main ? Modules.HELD_MAIN_PITCH : Modules.HELD_OFF_PITCH).getFloat();

@@ -1,5 +1,8 @@
 package dev.yotgun.imtweakin.client.feature;
 
+import dev.yotgun.imtweakin.client.feature.misc.Breadcrumbs;
+import dev.yotgun.imtweakin.client.feature.misc.Trajectories;
+
 import dev.yotgun.imtweakin.client.config.Choices.LightOverlayMode;
 import dev.yotgun.imtweakin.client.config.Modules;
 import dev.yotgun.imtweakin.client.feature.survival.SurvivalOverlays;
@@ -8,10 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalLong;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.debug.DebugScreenEntries;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.culling.Frustum;
-import net.minecraft.client.renderer.debug.ChunkBorderRenderer;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -32,7 +33,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * In-world overlays drawn with vanilla's gizmos (the same thing the F3 debug renderers use):
- * the Light Overlay (#38), Chunk Borders (#39) and slime chunks (#39).
+ * the Light Overlay (#38) and the Seed Map's slime chunk outline (#39).
  *
  * <p>Gizmos go through vanilla's own render pipeline, so this works with Sodium and other renderers.
  * The light overlay is only rescanned every half second, not every frame.
@@ -49,7 +50,6 @@ public final class WorldOverlays {
 	private static final long SLIME_SALT = 987234911L;
 
 	private static final List<Mark> MARKS = new ArrayList<>();
-	private static @Nullable ChunkBorderRenderer chunkBorders;
 	private static int ticksUntilScan;
 	private static @Nullable String parsedSeedText;
 	private static OptionalLong parsedSeed = OptionalLong.empty();
@@ -79,19 +79,8 @@ public final class WorldOverlays {
 			return;
 		}
 
-		if (Modules.CHUNK_BORDERS.enabled()) {
-			// Vanilla's own F3+G renderer; skipped if F3+G is already showing it.
-			if (!minecraft.debugEntries.isCurrentlyEnabled(DebugScreenEntries.CHUNK_BORDERS)) {
-				if (chunkBorders == null) {
-					chunkBorders = new ChunkBorderRenderer(minecraft);
-				}
-
-				chunkBorders.emitGizmos(camX, camY, camZ, minecraft.getConnection().createDebugValueAccess(), frustum, partialTicks);
-			}
-
-			if (Modules.CHUNK_BORDERS_SLIME.get()) {
-				emitSlimeChunks(level, camera);
-			}
+		if (Modules.SEED_MAP_SLIME.get()) {
+			emitSlimeChunks(level, camera);
 		}
 
 		if (Modules.LIGHT_OVERLAY.enabled()) {
@@ -100,6 +89,8 @@ public final class WorldOverlays {
 
 		SurvivalOverlays.emit(minecraft);
 		Waypoints.emit(minecraft, camX, camY, camZ);
+		Breadcrumbs.emit(minecraft);
+		Trajectories.emit(minecraft, partialTicks);
 	}
 
 	// --- Slime chunks -------------------------------------------------------------------------------------
@@ -111,7 +102,7 @@ public final class WorldOverlays {
 			return OptionalLong.of(server.getWorldGenSettings().options().seed());
 		}
 
-		String text = Modules.CHUNK_BORDERS_SEED.get().trim();
+		String text = Modules.SEED_MAP_SEED.get().trim();
 		if (!text.equals(parsedSeedText)) {
 			parsedSeedText = text;
 			parsedSeed = text.isEmpty() ? OptionalLong.empty() : WorldOptions.parseSeed(text);

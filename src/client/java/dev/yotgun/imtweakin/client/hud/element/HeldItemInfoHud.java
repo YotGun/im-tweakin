@@ -44,7 +44,7 @@ public final class HeldItemInfoHud extends HudModule {
 
 			this.stack = ArmorHud.sample(new ItemStack(Items.BOW), 0.3F);
 			this.durability = durabilityText(this.stack);
-			this.count = Component.translatable("imtweakin.hud.held_item_info.ammo", 42);
+			this.count = Component.translatable("imtweakin.hud.held_item_info.ammo", value(42));
 		} else {
 			if (Modules.HELD_ITEM_INFO_DURABILITY.get() && this.stack.isDamageableItem()) {
 				this.durability = durabilityText(this.stack);
@@ -79,13 +79,13 @@ public final class HeldItemInfoHud extends HudModule {
 		}
 
 		if (this.count != null) {
-			this.text(graphics, this.count, right, iconX, y, WHITE);
+			this.text(graphics, this.count, right, iconX, y, LABEL);
 		}
 	}
 
 	private void text(final GuiGraphicsExtractor graphics, final Component text, final boolean right, final int iconX, final int y, final int color) {
 		int x = right ? iconX - 2 - this.font().width(text) : 18;
-		graphics.text(this.font(), text, x, y, color, true);
+		this.text(graphics, text, x, y, color);
 	}
 
 	private int width(final @Nullable Component text) {
@@ -98,11 +98,11 @@ public final class HeldItemInfoHud extends HudModule {
 
 	private static @Nullable Component countText(final Inventory inventory, final ItemStack held) {
 		if (held.getItem() instanceof ProjectileWeaponItem weapon) {
-			return Component.translatable("imtweakin.hud.held_item_info.ammo", count(inventory, weapon.getAllSupportedProjectiles()));
+			return Component.translatable("imtweakin.hud.held_item_info.ammo", value(count(inventory, weapon.getAllSupportedProjectiles())));
 		}
 
 		if (held.getMaxStackSize() > 1) {
-			return Component.translatable("imtweakin.hud.held_item_info.total", count(inventory, stack -> ItemStack.isSameItem(stack, held)));
+			return Component.translatable("imtweakin.hud.held_item_info.total", value(count(inventory, stack -> ItemStack.isSameItem(stack, held))));
 		}
 
 		return null;

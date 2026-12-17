@@ -31,7 +31,10 @@ public final class ToolProtection {
 		}
 
 		int left = stack.getMaxDamage() - stack.getDamageValue();
-		if (left > Modules.TOOL_PROTECTION_THRESHOLD.getInt()) {
+		// Gold and wooden tools have less durability than the threshold can be set to; only ever protect a
+		// tool's last quarter, so a new one stays usable.
+		int threshold = Math.min(Modules.TOOL_PROTECTION_THRESHOLD.getInt(), Math.max(1, stack.getMaxDamage() / 4));
+		if (left > threshold) {
 			return false;
 		}
 

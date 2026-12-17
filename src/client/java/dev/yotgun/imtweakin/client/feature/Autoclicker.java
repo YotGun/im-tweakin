@@ -4,20 +4,19 @@ import dev.yotgun.imtweakin.client.config.Choices.ClickerButton;
 import dev.yotgun.imtweakin.client.config.Choices.ClickerMode;
 import dev.yotgun.imtweakin.client.config.Modules;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 
 /**
  * Autoclicker (extra): turned on and off with a key. Clicks go through the vanilla attack and use keys, exactly
  * as if the mouse button was pressed, so everything vanilla does on a click (and nothing more) happens.
  *
  * <ul>
- * <li>When Ready: attacks the entity under the crosshair as soon as the attack is fully charged, or uses the held
- * item as soon as it is off cooldown.</li>
+ * <li>When Ready: swings as soon as the attack is fully charged (never at blocks), or uses the held item as soon as
+ * it is off cooldown.</li>
  * <li>Fixed CPS: clicks at a steady speed.</li>
  * </ul>
  */
@@ -37,8 +36,7 @@ public final class Autoclicker {
 
 	public static void toggle(final Minecraft minecraft) {
 		if (!active && !Modules.AUTOCLICKER.enabled()) {
-			minecraft.gui.hud.setOverlayMessage(Component.translatable("imtweakin.autoclicker.disabled").withStyle(ChatFormatting.RED), false);
-			return;
+			return; // off: the key does nothing at all
 		}
 
 		active = !active;
@@ -83,9 +81,18 @@ public final class Autoclicker {
 		}
 	}
 
-	/** Only attacks entities, so it never starts mining the block behind them. */
+	/**
+	 * Swings as soon as the attack is fully charged, at an entity or at the air, but never at a block, so it doesn't
+	 * start mining (or, in creative, break) whatever is behind the target.
+	 */
 	private static boolean attackReady(final Minecraft minecraft, final LocalPlayer player) {
-		return minecraft.hitResult instanceof EntityHitResult && player.getAttackStrengthScale(0.5F) >= 1.0F;
+		HitResult hit = minecraft.hitResult;
+		if (hit == null || hit.getType() == HitResult.Type.BLOCK) {
+			return false;
+		}
+
+		// Vanilla counts the charge one tick behind what the next attack will use, so a full bar is ready now.
+		return player.getAttackStrengthScale(1.0F) >= 1.0F;
 	}
 
 	private static boolean useReady(final LocalPlayer player) {

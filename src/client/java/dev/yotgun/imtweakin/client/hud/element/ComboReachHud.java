@@ -19,12 +19,12 @@ public final class ComboReachHud extends HudModule {
 
 	@Override
 	protected boolean prepare(final boolean preview) {
-		this.combo = Modules.COMBO_REACH_COMBO.get() ? Component.translatable("imtweakin.hud.combo", CombatTracker.combo()) : null;
+		this.combo = Modules.COMBO_REACH_COMBO.get() ? Component.translatable("imtweakin.hud.combo", value(CombatTracker.combo())) : null;
 		this.reach = null;
 		if (Modules.COMBO_REACH_REACH.get()) {
 			double reach = CombatTracker.reach();
 			String value = reach < 0.0 ? "-" : String.format(Locale.ROOT, "%.2f", reach);
-			this.reach = Component.translatable("imtweakin.hud.reach", value);
+			this.reach = Component.translatable("imtweakin.hud.reach", value(value));
 		}
 
 		int lines = (this.combo == null ? 0 : 1) + (this.reach == null ? 0 : 1);
@@ -41,12 +41,12 @@ public final class ComboReachHud extends HudModule {
 	protected void draw(final GuiGraphicsExtractor graphics) {
 		int y = 0;
 		if (this.combo != null) {
-			this.line(graphics, this.combo, y, WHITE);
+			this.line(graphics, this.combo, y, LABEL);
 			y += LINE;
 		}
 
 		if (this.reach != null) {
-			this.line(graphics, this.reach, y, WHITE);
+			this.line(graphics, this.reach, y, LABEL);
 		}
 	}
 }

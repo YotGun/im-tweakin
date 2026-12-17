@@ -6,14 +6,19 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Zoom (#42, with Hide Hand When Zoomed #9), Freelook (#43) and Freecam.
+ * Zoom (#42, including Hide Hand #9), Freelook (#43) and Freecam.
  *
  * <p>All three only change where the client camera is and where it points. The player itself does not
  * move or turn (freecam stops your movement keys reaching the player), so nothing odd is sent to servers.
@@ -32,6 +37,8 @@ public final class CameraControl {
 	private static double zoomLevel = 1.0;
 	private static double zoomOld = 1.0;
 	private static double zoomNow = 1.0;
+	private static double baseFov;
+	private static double zoomedFov;
 
 	// Freelook
 	private static boolean freelook;
@@ -88,8 +95,10 @@ public final class CameraControl {
 				}
 
 				if (!Modules.FREECAM.enabled()) {
-					minecraft.gui.hud.setOverlayMessage(Component.translatable("imtweakin.freecam.disabled"), false);
-				} else if (freecam) {
+					continue; // off: the key does nothing at all
+				}
+
+				if (freecam) {
 					freecam = false;
 				} else {
 					stopFreelook(minecraft);
@@ -170,9 +179,15 @@ public final class CameraControl {
 		return zooming && Modules.ZOOM_SMOOTH.get();
 	}
 
-	/** Hide the hand: while zoomed in (if #9 is on) and always in freecam, where it would float in front of the camera. */
+	/** Hide the hand: while zoomed in (if Zoom's Hide Hand is on) and always in freecam, where it would float in front of the camera. */
 	public static boolean hideHand() {
-		return freecam || Modules.HIDE_HAND_ZOOM.enabled() && zoomNow > 1.01;
+		return freecam || Modules.ZOOM.enabled() && Modules.ZOOM_HIDE_HAND.get() && zoomNow > 1.01;
+	}
+
+	/** Called with the field of view before and after zooming, so the mouse can follow the real view size. */
+	public static void recordFov(final double base, final double zoomed) {
+		baseFov = base;
+		zoomedFov = zoomed;
 	}
 
 	// --- Mouse ---------------------------------------------------------------------------------------------
@@ -198,9 +213,53 @@ public final class CameraControl {
 		return false;
 	}
 
-	/** How much slower the mouse turns while zoomed, so aiming feels the same at any zoom. */
+	/**
+	 * How much slower the mouse turns while zoomed. It follows the field of view (the width of what you see), so
+	 * moving the mouse sweeps the crosshair across the same part of the screen at any zoom and any FOV setting.
+	 */
 	public static double sensitivity() {
-		return 1.0 / zoomNow;
+		// Keep cm/360: the mouse turns the camera exactly as far as it does unzoomed.
+		if (Modules.ZOOM_KEEP_SENSITIVITY.get() || zoomNow <= 1.0 || baseFov <= 0.0 || zoomedFov <= 0.0) {
+			return 1.0;
+		}
+
+		double ratio = Math.tan(Math.toRadians(zoomedFov) / 2.0) / Math.tan(Math.toRadians(baseFov) / 2.0);
+		return ratio * Modules.ZOOM_SENSITIVITY.get();
+	}
+
+	// --- Third person crosshair ----------------------------------------------------------------------------
+
+	/** Third Person's crosshair: shown in the back view, where the camera looks the same way as the player. */
+	public static boolean thirdPersonCrosshair(final Minecraft minecraft) {
+		return Modules.THIRD_PERSON.enabled() && Modules.THIRD_PERSON_CROSSHAIR.get() && !freelook && !freecam
+			&& minecraft.options.getCameraType() == CameraType.THIRD_PERSON_BACK;
+	}
+
+	/**
+	 * Where the player should aim so it hits what is in the middle of the screen. Without a shoulder offset the
+	 * camera is straight behind the player and the two already line up, so this returns null.
+	 */
+	public static @Nullable Vec3 thirdPersonAimTarget(final Minecraft minecraft, final float partialTicks) {
+		if (!thirdPersonCrosshair(minecraft) || Modules.THIRD_PERSON_SHOULDER.get() == 0.0 || minecraft.level == null || minecraft.player == null) {
+			return null;
+		}
+
+		LocalPlayer player = minecraft.player;
+		Vec3 camera = minecraft.gameRenderer.mainCamera().position();
+		Vec3 direction = player.getViewVector(partialTicks);
+		// Start level with the player, not at the camera: the camera can sit inside a wall behind you.
+		Vec3 from = camera.add(direction.scale(Math.max(0.0, player.getEyePosition(partialTicks).subtract(camera).dot(direction))));
+		Vec3 to = from.add(direction.scale(128.0));
+		BlockHitResult block = minecraft.level.clip(new ClipContext(from, to, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+		if (block.getType() != HitResult.Type.MISS) {
+			to = block.getLocation();
+		}
+
+		// A mob or player under the crosshair counts too, so you hit what you aim at.
+		EntityHitResult entity = ProjectileUtil.getEntityHitResult(
+			player, from, to, new AABB(from, to).inflate(1.0), target -> !target.isSpectator() && target.isPickable(), from.distanceToSqr(to)
+		);
+		return entity != null ? entity.getLocation() : to;
 	}
 
 	// --- Freelook ------------------------------------------------------------------------------------------

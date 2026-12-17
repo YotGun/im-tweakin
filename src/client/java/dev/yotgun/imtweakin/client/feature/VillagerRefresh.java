@@ -2,7 +2,13 @@ package dev.yotgun.imtweakin.client.feature;
 
 import dev.yotgun.imtweakin.client.config.Modules;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
+import net.minecraft.util.Util;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
@@ -289,10 +295,54 @@ public final class VillagerRefresh {
 		return Component.translatable("imtweakin.villager_refresh.no_book");
 	}
 
+	/** Enchantments librarians can sell, used when no world is loaded to read them from (the vanilla list). */
+	private static final List<String> VANILLA_TRADEABLE = List.of(
+		"aqua_affinity", "bane_of_arthropods", "binding_curse", "blast_protection", "channeling", "depth_strider", "efficiency",
+		"feather_falling", "fire_aspect", "fire_protection", "flame", "fortune", "frost_walker", "impaling", "infinity", "knockback",
+		"looting", "loyalty", "luck_of_the_sea", "lunge", "lure", "mending", "multishot", "piercing", "power", "projectile_protection",
+		"protection", "punch", "quick_charge", "respiration", "riptide", "sharpness", "silk_touch", "smite", "sweeping_edge", "thorns",
+		"unbreaking", "vanishing_curse"
+	);
+
+	/**
+	 * The enchantments to pick from in the settings: the ones librarians can sell in the current world (including any
+	 * a data pack adds), or vanilla's list from the title screen. Sorted by name.
+	 */
+	public static List<String> enchantmentChoices() {
+		List<String> ids = new ArrayList<>();
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft.level != null) {
+			for (Holder<Enchantment> holder : minecraft.level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getTagOrEmpty(EnchantmentTags.TRADEABLE)) {
+				holder.unwrapKey().ifPresent(key -> ids.add(key.identifier().toString()));
+			}
+		}
+
+		if (ids.isEmpty()) {
+			VANILLA_TRADEABLE.forEach(id -> ids.add("minecraft:" + id));
+		}
+
+		ids.sort(Comparator.comparing(id -> enchantmentName(id).getString()));
+		return ids;
+	}
+
+	/** "minecraft:fire_aspect" → "Fire Aspect", in the game's language. */
+	public static Component enchantmentName(final String id) {
+		Identifier parsed = normalize(id);
+		if (parsed == null) {
+			return Component.translatable("imtweakin.villager_refresh.pick");
+		}
+
+		return Component.translatable(Util.makeDescriptionId("enchantment", parsed));
+	}
+
+	private static @Nullable Identifier normalize(final String text) {
+		String id = text.trim().toLowerCase(Locale.ROOT).replace(' ', '_');
+		return id.isEmpty() ? null : Identifier.tryParse(id);
+	}
+
 	/** The enchantment from the settings as an id ("Fire Aspect" → minecraft:fire_aspect), or {@code null}. */
 	private static @Nullable Identifier target(final Minecraft minecraft) {
-		String text = Modules.VILLAGER_REFRESH_ENCHANTMENT.get().trim().toLowerCase(Locale.ROOT).replace(' ', '_');
-		return text.isEmpty() ? null : Identifier.tryParse(text);
+		return normalize(Modules.VILLAGER_REFRESH_ENCHANTMENT.get());
 	}
 
 	private static boolean isJobless(final Villager v) {

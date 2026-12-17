@@ -4,18 +4,38 @@ import dev.yotgun.imtweakin.client.config.Modules;
 import dev.yotgun.imtweakin.client.hud.HudModule;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** #22: how many totems of undying you carry, drawn like a stack in the hotbar. */
+/** #22: how many totems of undying you carry, drawn like a stack in the hotbar. Part of Better Totem. */
 public final class TotemCounterHud extends HudModule {
 	/** Created on first use: item stacks can't be made while mods initialise. */
 	private ItemStack totem = ItemStack.EMPTY;
 	private int count;
 
 	public TotemCounterHud() {
-		super(Modules.TOTEM_COUNTER);
+		super(Modules.BETTER_TOTEM);
+	}
+
+	@Override
+	public boolean shown() {
+		return Modules.BETTER_TOTEM.enabled() && Modules.TOTEM_COUNTER.get();
+	}
+
+	@Override
+	public void setShown(final boolean shown) {
+		if (shown) {
+			Modules.BETTER_TOTEM.setEnabled(true);
+		}
+
+		Modules.TOTEM_COUNTER.set(shown);
+	}
+
+	@Override
+	public Component name() {
+		return Component.translatable("imtweakin.hud.totem_counter");
 	}
 
 	@Override

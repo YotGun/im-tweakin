@@ -3,12 +3,17 @@ package dev.yotgun.imtweakin.client.mixin;
 import dev.yotgun.imtweakin.client.feature.AutoReplant;
 import dev.yotgun.imtweakin.client.feature.CombatTracker;
 import dev.yotgun.imtweakin.client.feature.inventory.SlotLocks;
+import dev.yotgun.imtweakin.client.feature.misc.Automation;
+import dev.yotgun.imtweakin.client.feature.misc.NoAxeStrip;
 import dev.yotgun.imtweakin.client.feature.survival.ToolProtection;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
@@ -29,6 +34,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(MultiPlayerGameMode.class)
 abstract class MultiPlayerGameModeMixin {
+	/** Item Lock: the lock follows a clicked item at once, before anything else can drop it from its new slot. */
+	@Inject(method = "handleContainerInput", at = @At("TAIL"))
+	private void imtweakin$lockFollows(final int containerId, final int slot, final int button, final net.minecraft.world.inventory.ContainerInput input, final Player player, final CallbackInfo ci) {
+		SlotLocks.afterClick(player);
+	}
+
 	@Shadow
 	@Final
 	private Minecraft minecraft;
@@ -41,6 +52,20 @@ abstract class MultiPlayerGameModeMixin {
 	private void imtweakin$protectAttack(final Player player, final Entity entity, final CallbackInfo ci) {
 		if (ToolProtection.blocks(this.minecraft, player)) {
 			ci.cancel();
+		}
+	}
+
+	/** Auto Tool: pick the best hotbar tool first, so tool protection below checks the tool that will be used. */
+	@Inject(method = "startDestroyBlock", at = @At("HEAD"))
+	private void imtweakin$autoTool(final BlockPos pos, final Direction direction, final CallbackInfoReturnable<Boolean> cir) {
+		Automation.startBreaking(this.minecraft, pos);
+	}
+
+	/** No Axe Strip: nothing is sent, so the server doesn't strip the block either. The other hand still gets a turn. */
+	@Inject(method = "useItemOn", at = @At("HEAD"), cancellable = true)
+	private void imtweakin$noAxeStrip(final LocalPlayer player, final InteractionHand hand, final BlockHitResult hit, final CallbackInfoReturnable<InteractionResult> cir) {
+		if (NoAxeStrip.blocks(player, hand, hit)) {
+			cir.setReturnValue(InteractionResult.PASS);
 		}
 	}
 

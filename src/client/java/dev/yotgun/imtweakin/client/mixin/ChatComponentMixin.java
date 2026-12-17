@@ -1,5 +1,8 @@
 package dev.yotgun.imtweakin.client.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import dev.yotgun.imtweakin.client.config.Modules;
 import dev.yotgun.imtweakin.client.feature.survival.ChatLines;
 import dev.yotgun.imtweakin.client.feature.survival.ChatTweaks;
 import java.util.List;
@@ -109,5 +112,18 @@ abstract class ChatComponentMixin implements ChatLines {
 		}
 
 		return this.trimmedMessages.get(lineIndex + this.chatScrollbarPos).parent();
+	}
+
+	/** Better Chat: the chat background in the chosen colour; vanilla's background opacity still applies. */
+	@WrapOperation(
+		method = {
+			"extractRenderState(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;)V",
+			"lambda$extractRenderState$1"
+		},
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/util/ARGB;black(F)I")
+	)
+	private static int imtweakin$background(final float alpha, final Operation<Integer> original) {
+		int color = original.call(alpha);
+		return ChatTweaks.enabled() ? (color & 0xFF000000) | (Modules.CHAT_TWEAKS_BACKGROUND.get() & 0xFFFFFF) : color;
 	}
 }

@@ -48,7 +48,7 @@ public final class AttackCooldownHud extends HudModule {
 		if (Modules.ATTACK_COOLDOWN_STYLE.is(CooldownStyle.BAR)) {
 			bar(graphics, 0, 0, BAR_WIDTH, 4, this.strength, color);
 		} else {
-			graphics.text(this.font(), this.text, 0, 0, color, true);
+			this.text(graphics, this.text, 0, 0, color);
 		}
 	}
 }

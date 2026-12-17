@@ -45,8 +45,9 @@ abstract class ScreenEffectRendererMixin {
 		}
 
 		poseStack.pushPose();
-		// The overlay is drawn in screen space (-1..1); at 100% only the tips of the flames are left at the bottom.
-		poseStack.translate(0.0F, -0.8F * Modules.LOW_FIRE_LOWER_BY.getFloat(), 0.0F);
+		// The flames reach about 0.36 units above the bottom of the screen, so this lowers them by that share of their
+		// height: 35% takes a third off the top, 100% pushes them just out of sight.
+		poseStack.translate(0.0F, -0.36F * Modules.LOW_FIRE_LOWER_BY.getFloat(), 0.0F);
 		original.call(poseStack, collector, sprite);
 		poseStack.popPose();
 	}

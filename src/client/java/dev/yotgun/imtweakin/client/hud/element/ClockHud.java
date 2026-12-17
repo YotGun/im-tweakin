@@ -35,7 +35,7 @@ public final class ClockHud extends HudModule {
 		}
 
 		this.time = Component.literal(clock);
-		this.day = Modules.CLOCK_DAY.get() ? Component.translatable("imtweakin.hud.day", Math.floorDiv(ticks, DAY) + 1) : null;
+		this.day = Modules.CLOCK_DAY.get() ? Component.translatable("imtweakin.hud.day", value(Math.floorDiv(ticks, DAY) + 1)) : null;
 		this.width = Math.max(this.font().width(this.time), this.day == null ? 0 : this.font().width(this.day));
 		this.height = (this.day == null ? 1 : 2) * LINE - 1;
 		return true;
@@ -43,9 +43,9 @@ public final class ClockHud extends HudModule {
 
 	@Override
 	protected void draw(final GuiGraphicsExtractor graphics) {
-		this.line(graphics, this.time, 0, WHITE);
+		this.line(graphics, this.time, 0, VALUE);
 		if (this.day != null) {
-			this.line(graphics, this.day, LINE, GRAY);
+			this.line(graphics, this.day, LINE, LABEL);
 		}
 	}
 }

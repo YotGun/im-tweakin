@@ -15,7 +15,7 @@ public final class FpsHud extends HudModule {
 
 	@Override
 	protected boolean prepare(final boolean preview) {
-		this.text = Component.translatable("imtweakin.hud.fps", this.minecraft.getFps());
+		this.text = Component.translatable("imtweakin.hud.fps", value(this.minecraft.getFps()));
 		this.width = this.font().width(this.text);
 		this.height = LINE - 1;
 		return true;
@@ -23,6 +23,6 @@ public final class FpsHud extends HudModule {
 
 	@Override
 	protected void draw(final GuiGraphicsExtractor graphics) {
-		this.line(graphics, this.text, 0, WHITE);
+		this.line(graphics, this.text, 0, LABEL);
 	}
 }

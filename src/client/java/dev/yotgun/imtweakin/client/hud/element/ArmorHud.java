@@ -5,6 +5,7 @@ import dev.yotgun.imtweakin.client.config.Choices.HudLayout;
 import dev.yotgun.imtweakin.client.config.Modules;
 import dev.yotgun.imtweakin.client.hud.HudModule;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -91,7 +92,7 @@ public final class ArmorHud extends HudModule {
 				this.icon(graphics, this.stacks[i], iconX, y);
 				int textWidth = this.font().width(this.texts[i]);
 				int textX = right ? iconX - 2 - textWidth : 18;
-				graphics.text(this.font(), this.texts[i], textX, y + 4, color(this.stacks[i]), true);
+				this.text(graphics, Component.literal(this.texts[i]), textX, y + 4, color(this.stacks[i]));
 			}
 		} else {
 			int x = 0;
@@ -99,7 +100,7 @@ public final class ArmorHud extends HudModule {
 				int cell = this.cellWidths[i];
 				this.icon(graphics, this.stacks[i], x + (cell - 16) / 2, 0);
 				int textWidth = this.font().width(this.texts[i]);
-				graphics.text(this.font(), this.texts[i], x + (cell - textWidth) / 2, 17, color(this.stacks[i]), true);
+				this.text(graphics, Component.literal(this.texts[i]), x + (cell - textWidth) / 2, 17, color(this.stacks[i]));
 				x += cell + 2;
 			}
 		}
@@ -125,7 +126,7 @@ public final class ArmorHud extends HudModule {
 
 	/** Vanilla's durability bar colour: green when new, red when nearly broken. */
 	static int color(final ItemStack stack) {
-		return stack.isDamageableItem() ? stack.getBarColor() | 0xFF000000 : WHITE;
+		return stack.isDamageableItem() ? stack.getBarColor() | 0xFF000000 : VALUE;
 	}
 
 	static ItemStack sample(final ItemStack stack, final float damage) {

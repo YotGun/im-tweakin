@@ -1,13 +1,8 @@
 package dev.yotgun.imtweakin.client.config;
 
 import com.google.gson.JsonElement;
-import java.util.List;
 import java.util.function.BooleanSupplier;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.CycleButton;
-import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.screens.Screen;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -29,6 +24,16 @@ public final class VanillaToggleSetting extends Setting {
 		this.setter = setter;
 	}
 
+	public boolean get() {
+		return this.getter.getAsBoolean();
+	}
+
+	/** Changes the vanilla value and saves options.txt right away. */
+	public void set(final boolean value) {
+		this.setter.accept(value);
+		Minecraft.getInstance().options.save();
+	}
+
 	@Override
 	public void reset() {
 	}
@@ -40,18 +45,5 @@ public final class VanillaToggleSetting extends Setting {
 
 	@Override
 	public void fromJson(final JsonElement json) {
-	}
-
-	@Override
-	public List<AbstractWidget> createWidgets(final Screen parent) {
-		Tooltip tooltip = this.tooltip();
-		return List.of(
-			CycleButton.onOffBuilder(this.getter.getAsBoolean())
-				.withTooltip(v -> tooltip)
-				.create(0, 0, 150, 20, this.displayName(), (button, v) -> {
-					this.setter.accept(v);
-					Minecraft.getInstance().options.save();
-				})
-		);
 	}
 }

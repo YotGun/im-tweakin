@@ -30,6 +30,7 @@ public final class Module {
 	private boolean implemented;
 	private boolean vanillaOnly;
 	private @Nullable HudPosition hudPosition;
+	private List<String> keyNames = List.of();
 
 	Module(final String id, final Category category) {
 		this.id = id;
@@ -54,6 +55,20 @@ public final class Module {
 	Module vanillaOnly() {
 		this.vanillaOnly = true;
 		this.implemented = true;
+		return this;
+	}
+
+	/** This module only holds settings (e.g. the menu and HUD style) and has no toggle of its own. */
+	Module settingsOnly() {
+		return this.vanillaOnly();
+	}
+
+	/**
+	 * The key binds shown on this module's page. A description can name them with {@code %s} (in this order) and
+	 * always shows whatever key they are bound to right now.
+	 */
+	Module keys(final String... names) {
+		this.keyNames = List.of(names);
 		return this;
 	}
 
@@ -138,6 +153,10 @@ public final class Module {
 		return !this.vanillaOnly;
 	}
 
+	public List<String> keyNames() {
+		return this.keyNames;
+	}
+
 	public List<Setting> settings() {
 		return Collections.unmodifiableList(this.settings);
 	}
@@ -156,11 +175,22 @@ public final class Module {
 		return Component.translatable(this.translationKey());
 	}
 
+	/** The one-sentence explanation from {@code ...desc}, or {@code null}. */
+	public @Nullable Component description() {
+		String key = this.translationKey() + ".desc";
+		return Language.getInstance().has(key) ? Component.translatable(key, this.keyArgs()) : null;
+	}
+
+	/** The bound keys as text that follows the player's binds, for the {@code %s} in descriptions. */
+	private Object[] keyArgs() {
+		return this.keyNames.stream().map(Component::keybind).toArray();
+	}
+
 	public @Nullable Tooltip tooltip() {
 		String key = this.translationKey() + ".desc";
 		MutableComponent text = Component.empty();
 		if (Language.getInstance().has(key)) {
-			text.append(Component.translatable(key));
+			text.append(Component.translatable(key, this.keyArgs()));
 		}
 
 		if (!this.implemented) {

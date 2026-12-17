@@ -13,6 +13,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.SpriteIconButton;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -20,7 +21,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 
 /**
- * Hooks the inventory tweaks into every container screen: sort buttons and keys (#51), the lock key (#53),
+ * Hooks the inventory tweaks into every container screen: sort buttons and keys (#51), the lock key (#53), hotbar swap (#60),
  * scrolling (#52), the search box (#59) and remembering the ender chest (#49).
  */
 public final class InventoryScreens {
@@ -29,22 +30,28 @@ public final class InventoryScreens {
 	private static final List<SortButton> BUTTONS = new ArrayList<>();
 	private static KeyMapping sortKey;
 	private static KeyMapping lockKey;
+	private static KeyMapping hotbarSwapKey;
 
 	private InventoryScreens() {
 	}
 
-	public static void init(final KeyMapping sort, final KeyMapping lock) {
+	public static void init(final KeyMapping sort, final KeyMapping lock, final KeyMapping hotbarSwap) {
 		sortKey = sort;
 		lockKey = lock;
+		hotbarSwapKey = hotbarSwap;
 		ScreenEvents.AFTER_INIT.register((minecraft, screen, width, height) -> {
-			if (!Slots.supported(screen)) {
+			if (!(screen instanceof AbstractContainerScreen<?> container)) {
 				return;
 			}
 
-			AbstractContainerScreen<?> container = (AbstractContainerScreen<?>) screen;
-			addSortButtons(minecraft, container);
-			ContainerSearch.add(container, minecraft);
-			ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) -> !keyPressed(minecraft, container, event));
+			// The creative menu can switch to and from its Inventory tab without being set up again, so the keys
+			// and scrolling check every time; the buttons and search box are only for survival-style screens.
+			if (!(screen instanceof CreativeModeInventoryScreen)) {
+				addSortButtons(minecraft, container);
+				ContainerSearch.add(container, minecraft);
+			}
+
+			ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) -> !(Slots.supported(s) && keyPressed(minecraft, container, event)));
 			ScreenMouseEvents.allowMouseScroll(screen).register((s, x, y, horizontal, vertical) -> !MouseTweaks.scrolled(container, vertical));
 			ScreenEvents.beforeExtract(screen).register((s, graphics) -> reposition(container));
 			ScreenEvents.remove(screen).register(s -> {
@@ -65,6 +72,11 @@ public final class InventoryScreens {
 
 		if (Modules.INVENTORY_SORT.enabled() && sortKey.matches(event)) {
 			InventorySort.sort(minecraft, screen.getMenu(), Slots.hovered(screen));
+			return true;
+		}
+
+		if (Modules.HOTBAR_SWAP.enabled() && hotbarSwapKey.matches(event)) {
+			HotbarSwap.swap(minecraft, screen.getMenu());
 			return true;
 		}
 

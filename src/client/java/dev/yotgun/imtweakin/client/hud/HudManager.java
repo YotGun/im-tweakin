@@ -4,6 +4,7 @@ import dev.yotgun.imtweakin.ImTweakin;
 import dev.yotgun.imtweakin.client.config.HudPosition;
 import dev.yotgun.imtweakin.client.gui.HudEditorScreen;
 import dev.yotgun.imtweakin.client.hud.element.ArmorHud;
+import dev.yotgun.imtweakin.client.hud.element.AutoclickerHud;
 import dev.yotgun.imtweakin.client.hud.element.ClockHud;
 import dev.yotgun.imtweakin.client.hud.element.CoordinatesHud;
 import dev.yotgun.imtweakin.client.hud.element.FpsHud;
@@ -12,7 +13,6 @@ import dev.yotgun.imtweakin.client.hud.element.SpeedHud;
 import dev.yotgun.imtweakin.client.hud.element.AttackCooldownHud;
 import dev.yotgun.imtweakin.client.hud.element.ComboReachHud;
 import dev.yotgun.imtweakin.client.hud.element.CooldownHud;
-import dev.yotgun.imtweakin.client.hud.element.CpsHud;
 import dev.yotgun.imtweakin.client.hud.element.HeldItemInfoHud;
 import dev.yotgun.imtweakin.client.hud.element.KeystrokesHud;
 import dev.yotgun.imtweakin.client.hud.element.PingTpsHud;
@@ -40,7 +40,6 @@ public final class HudManager {
 		CooldownHud.pearl(),
 		CooldownHud.shield(),
 		new AttackCooldownHud(),
-		new CpsHud(),
 		new KeystrokesHud(),
 		new ComboReachHud(),
 		new TargetInfoHud(),
@@ -49,7 +48,8 @@ public final class HudManager {
 		new FpsHud(),
 		new ClockHud(),
 		new SpeedHud(),
-		new PickupHud()
+		new PickupHud(),
+		new AutoclickerHud()
 	);
 
 	private HudManager() {
@@ -76,7 +76,7 @@ public final class HudManager {
 		}
 
 		for (HudModule element : ELEMENTS) {
-			if (element.module().enabled()) {
+			if (element.shown()) {
 				Bounds bounds = layout(element, graphics.guiWidth(), graphics.guiHeight(), false);
 				if (bounds != null) {
 					draw(graphics, element, bounds);

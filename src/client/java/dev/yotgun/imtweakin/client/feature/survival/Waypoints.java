@@ -106,6 +106,16 @@ public final class Waypoints {
 		));
 	}
 
+	/** Adds a waypoint somewhere else than where the player stands, e.g. at a structure on the seed map. */
+	public static void add(final Minecraft minecraft, final String name, final BlockPos pos, final String dimension, final int color) {
+		if (minecraft.level == null) {
+			return;
+		}
+
+		list(minecraft).add(new Waypoint(name, pos, dimension, color));
+		save(minecraft);
+	}
+
 	/** Replaces the death waypoint with one where the player just died. */
 	public static void setDeath(final Minecraft minecraft, final BlockPos pos, final String dimension) {
 		List<Waypoint> list = list(minecraft);

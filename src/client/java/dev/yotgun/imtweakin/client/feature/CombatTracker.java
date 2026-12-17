@@ -1,5 +1,6 @@
 package dev.yotgun.imtweakin.client.feature;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.yotgun.imtweakin.client.config.Modules;
 import java.util.ArrayDeque;
 import net.minecraft.client.Minecraft;
@@ -45,9 +46,9 @@ public final class CombatTracker {
 
 	/** A mouse button was pressed with no screen open. */
 	public static void click(final int button) {
-		if (button == 0) {
+		if (button == InputConstants.MOUSE_BUTTON_LEFT) {
 			LEFT_CLICKS.addLast(Util.getMillis());
-		} else if (button == 1) {
+		} else if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
 			RIGHT_CLICKS.addLast(Util.getMillis());
 		}
 	}

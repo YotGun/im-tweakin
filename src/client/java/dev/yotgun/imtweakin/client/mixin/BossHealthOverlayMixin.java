@@ -1,54 +1,85 @@
 package dev.yotgun.imtweakin.client.mixin;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import dev.yotgun.imtweakin.client.config.Choices.BossBarColour;
 import dev.yotgun.imtweakin.client.config.Modules;
-import net.minecraft.client.gui.Font;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.BossHealthOverlay;
+import net.minecraft.client.gui.components.LerpingBossEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.BossEvent;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Boss Bars (40), compact: less space between bars. Vanilla puts a bar every 19 pixels starting at 12;
- * compact uses 15, which still leaves a pixel between one bar and the next boss's name.
+ * Better Boss Bars (40). Draws the bars itself while the module is on: compact spacing, bars with the same name and
+ * colour stacked into one with a count, and an optional colour for every bar. Vanilla puts a bar every 19 pixels
+ * starting at 12; compact uses 15, which still leaves a pixel between one bar and the next boss's name.
  */
 @Mixin(BossHealthOverlay.class)
 abstract class BossHealthOverlayMixin {
-	@Unique
-	private int imtweakin$bar;
-	@Unique
-	private int imtweakin$shift;
+	@Shadow
+	@Final
+	private Minecraft minecraft;
+	@Shadow
+	@Final
+	private Map<UUID, LerpingBossEvent> events;
 
-	@Inject(method = "extractRenderState", at = @At("HEAD"))
-	private void imtweakin$start(final GuiGraphicsExtractor graphics, final CallbackInfo ci) {
-		this.imtweakin$bar = 0;
-		this.imtweakin$shift = 0;
-	}
+	@Shadow
+	protected abstract void extractBar(GuiGraphicsExtractor graphics, int x, int y, BossEvent event);
 
-	@WrapOperation(
-		method = "extractRenderState",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/BossHealthOverlay;extractBar(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IILnet/minecraft/world/BossEvent;)V")
-	)
-	private void imtweakin$bar(final BossHealthOverlay overlay, final GuiGraphicsExtractor graphics, final int x, final int y, final BossEvent event, final Operation<Void> original) {
-		int compactY = Modules.BOSS_BARS.enabled() && Modules.BOSS_BARS_COMPACT.get() ? 12 + this.imtweakin$bar * 15 : y;
-		this.imtweakin$shift = compactY - y;
-		original.call(overlay, graphics, x, compactY, event);
-	}
+	@Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
+	private void imtweakin$render(final GuiGraphicsExtractor graphics, final CallbackInfo ci) {
+		if (!Modules.BOSS_BARS.enabled() || this.events.isEmpty()) {
+			return;
+		}
 
-	@WrapOperation(
-		method = "extractRenderState",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;III)V")
-	)
-	private void imtweakin$name(
-		final GuiGraphicsExtractor graphics, final Font font, final Component text, final int x, final int y, final int color, final Operation<Void> original
-	) {
-		original.call(graphics, font, text, x, y + this.imtweakin$shift, color);
-		this.imtweakin$bar++;
+		ci.cancel();
+		// Group by name, colour and style so identical bars (like several withers) become one line.
+		Map<String, List<LerpingBossEvent>> groups = new LinkedHashMap<>();
+		for (LerpingBossEvent event : this.events.values()) {
+			String key = Modules.BOSS_BARS_STACK.get()
+				? event.getName().getString() + "|" + event.getColor() + "|" + event.getOverlay()
+				: event.getId().toString();
+			groups.computeIfAbsent(key, k -> new ArrayList<>()).add(event);
+		}
+
+		graphics.nextStratum();
+		BossBarColour colour = Modules.BOSS_BARS_COLOUR.get();
+		int step = Modules.BOSS_BARS_COMPACT.get() ? 15 : 19;
+		int screenWidth = graphics.guiWidth();
+		int y = 12;
+		for (List<LerpingBossEvent> group : groups.values()) {
+			LerpingBossEvent event = group.getFirst();
+			BossEvent.BossBarColor original = event.getColor();
+			if (colour != BossBarColour.DEFAULT) {
+				event.setColor(BossEvent.BossBarColor.values()[colour.ordinal() - 1]);
+			}
+
+			try {
+				this.extractBar(graphics, screenWidth / 2 - 91, y, event);
+			} finally {
+				event.setColor(original);
+			}
+
+			Component name = group.size() > 1
+				? Component.empty().append(event.getName()).append(Component.literal(" x" + group.size()))
+				: event.getName();
+			int width = this.minecraft.font.width(name);
+			graphics.text(this.minecraft.font, name, screenWidth / 2 - width / 2, y - 9, -1);
+			y += step;
+			if (y >= graphics.guiHeight() / 3) {
+				break;
+			}
+		}
 	}
 }

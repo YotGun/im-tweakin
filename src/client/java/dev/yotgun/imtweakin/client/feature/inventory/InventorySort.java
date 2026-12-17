@@ -1,6 +1,5 @@
 package dev.yotgun.imtweakin.client.feature.inventory;
 
-import dev.yotgun.imtweakin.client.config.Choices.SortOrder;
 import dev.yotgun.imtweakin.client.config.Modules;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
@@ -161,9 +160,16 @@ public final class InventorySort {
 
 	private static Comparator<ItemStack> comparator(final Minecraft minecraft) {
 		Comparator<ItemStack> byName = Comparator.comparing(stack -> stack.getHoverName().getString());
-		Comparator<ItemStack> order = Modules.INVENTORY_SORT_ORDER.get() == SortOrder.NAME
-			? byName.thenComparingInt(stack -> creativeIndex(minecraft, stack.getItem()))
-			: Comparator.<ItemStack>comparingInt(stack -> creativeIndex(minecraft, stack.getItem())).thenComparing(byName);
+		Comparator<ItemStack> creative = Comparator.<ItemStack>comparingInt(stack -> creativeIndex(minecraft, stack.getItem())).thenComparing(byName);
+		Comparator<ItemStack> order = switch (Modules.INVENTORY_SORT_ORDER.get()) {
+			case CREATIVE_ORDER -> creative;
+			case NAME -> byName.thenComparingInt(stack -> creativeIndex(minecraft, stack.getItem()));
+			// Biggest stacks first, so the things you have most of come first.
+			case COUNT -> Comparator.<ItemStack>comparingInt(ItemStack::getCount).reversed().thenComparing(creative);
+			case ID -> Comparator.<ItemStack, String>comparing(stack -> BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()).thenComparing(byName);
+			// Epic first, common last.
+			case RARITY -> Comparator.<ItemStack>comparingInt(stack -> -stack.getRarity().ordinal()).thenComparing(creative);
+		};
 		return order.thenComparing(Comparator.<ItemStack>comparingInt(ItemStack::getCount).reversed());
 	}
 

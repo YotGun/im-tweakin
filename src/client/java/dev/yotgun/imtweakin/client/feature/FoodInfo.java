@@ -19,16 +19,20 @@ import org.jspecify.annotations.Nullable;
 /**
  * #37: saturation and a preview of what eating the held food gives back, drawn on top of the vanilla food bar.
  *
- * <p>Uses the vanilla food sprites from the GUI atlas (tinted gold for saturation), so resource packs that
- * change the food icons change these too. The positions come from the vanilla bar itself, including the
- * shaking it does when you are starving.
+ * <p>The food preview uses the vanilla food sprites from the GUI atlas, so resource packs that change the food
+ * icons change it too. Saturation is a yellow overlay on the food icons (a white copy of the vanilla drumstick,
+ * tinted): steady for the saturation you have, pulsing like the food preview for what the held food would add.
+ * The positions come from the vanilla bar itself, including the shaking it does when you are starving.
  */
 public final class FoodInfo {
 	private static final Identifier FULL = Identifier.withDefaultNamespace("hud/food_full");
 	private static final Identifier HALF = Identifier.withDefaultNamespace("hud/food_half");
 	private static final Identifier FULL_HUNGER = Identifier.withDefaultNamespace("hud/food_full_hunger");
 	private static final Identifier HALF_HUNGER = Identifier.withDefaultNamespace("hud/food_half_hunger");
-	private static final int SATURATION_TINT = 0xFFFFD02A;
+	private static final Identifier SATURATION_FULL = Identifier.fromNamespaceAndPath("imtweakin", "hud/saturation_full");
+	private static final Identifier SATURATION_HALF = Identifier.fromNamespaceAndPath("imtweakin", "hud/saturation_half");
+	private static final int SATURATION_TINT = 0xFFE83C;
+	private static final int SATURATION_ALPHA = 0xC8;
 	private static final int[] ICON_Y = new int[10];
 	private static int xRight;
 	private static boolean hunger;
@@ -55,37 +59,39 @@ public final class FoodInfo {
 		}
 
 		hunger = player.hasEffect(MobEffects.HUNGER);
-		FoodData food = player.getFoodData();
-		int level = food.getFoodLevel();
-		float saturation = food.getSaturationLevel();
-		@Nullable FoodProperties held = Modules.FOOD_INFO_PREVIEW.get() ? heldFood(player) : null;
+		FoodData data = player.getFoodData();
+		int level = data.getFoodLevel();
+		float saturation = data.getSaturationLevel();
+		@Nullable FoodProperties food = heldFood(player);
 		int newLevel = level;
 		float newSaturation = saturation;
-		if (held != null) {
-			newLevel = Math.clamp(level + held.nutrition(), 0, 20);
-			newSaturation = Math.clamp(saturation + held.saturation(), 0.0F, newLevel);
+		if (food != null) {
+			newLevel = Math.clamp(level + food.nutrition(), 0, 20);
+			newSaturation = Math.clamp(saturation + food.saturation(), 0.0F, newLevel);
 		}
+
+		// Only previews what eating would do right now, so nothing shows while you're too full to eat.
+		@Nullable FoodProperties held = Modules.FOOD_INFO_PREVIEW.get() && food != null && player.canEat(food.canAlwaysEat()) ? food : null;
 
 		// Fades in and out once a second, like AppleSkin and the vanilla low-health blink.
 		float pulse = 0.25F + 0.55F * (Mth.sin(Util.getMillis() / 1000.0F * Mth.PI * 2.0F) * 0.5F + 0.5F);
 		int pulseAlpha = Math.round(pulse * 255.0F) << 24;
 
 		if (held != null && newLevel > level) {
-			drawUnits(graphics, level, newLevel, pulseAlpha | 0xFFFFFF, hunger);
+			drawUnits(graphics, level, newLevel, pulseAlpha | 0xFFFFFF, hunger ? FULL_HUNGER : FULL, hunger ? HALF_HUNGER : HALF);
 		}
 
 		if (Modules.FOOD_INFO_SATURATION.get()) {
-			drawUnits(graphics, 0, Mth.ceil(saturation), SATURATION_TINT, false);
+			drawUnits(graphics, 0, Mth.ceil(saturation), SATURATION_ALPHA << 24 | SATURATION_TINT, SATURATION_FULL, SATURATION_HALF);
 			if (held != null && newSaturation > saturation) {
-				drawUnits(graphics, Mth.ceil(saturation), Mth.ceil(newSaturation), pulseAlpha | (SATURATION_TINT & 0xFFFFFF), false);
+				drawUnits(graphics, Mth.ceil(saturation), Mth.ceil(newSaturation), pulseAlpha | SATURATION_TINT, SATURATION_FULL, SATURATION_HALF);
 			}
 		}
 	}
 
 	/** Draws food units {@code from} (inclusive) to {@code to} (exclusive), two units per icon, right to left. */
-	private static void drawUnits(final GuiGraphicsExtractor graphics, final int from, final int to, final int color, final boolean hungry) {
-		Identifier fullSprite = hungry ? FULL_HUNGER : FULL;
-		Identifier halfSprite = hungry ? HALF_HUNGER : HALF;
+	private static void drawUnits(final GuiGraphicsExtractor graphics, final int from, final int to, final int color,
+		final Identifier fullSprite, final Identifier halfSprite) {
 		for (int i = from / 2; i < 10 && i * 2 < to; i++) {
 			int x = xRight - i * 8 - 9;
 			int y = ICON_Y[i];
@@ -107,7 +113,7 @@ public final class FoodInfo {
 		for (InteractionHand hand : InteractionHand.values()) {
 			ItemStack stack = player.getItemInHand(hand);
 			FoodProperties food = stack.get(DataComponents.FOOD);
-			if (food != null && player.canEat(food.canAlwaysEat())) {
+			if (food != null) {
 				return food;
 			}
 		}

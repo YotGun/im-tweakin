@@ -4,14 +4,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
 import java.util.List;
 import java.util.Locale;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.CycleButton;
-import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
- * One value out of an enum, shown as a vanilla cycle button. Value names come from
+ * One value out of an enum, shown as a segmented control or a cycle button. Value names come from
  * {@code imtweakin.choice.<value name in lower case>}.
  */
 public final class ChoiceSetting<E extends Enum<E>> extends Setting {
@@ -38,6 +34,11 @@ public final class ChoiceSetting<E extends Enum<E>> extends Setting {
 		this.value = value;
 	}
 
+	/** Every possible value, in declaration order. */
+	public List<E> values() {
+		return this.values;
+	}
+
 	public static Component valueName(final Enum<?> value) {
 		return Component.translatable("imtweakin.choice." + value.name().toLowerCase(Locale.ROOT));
 	}
@@ -45,6 +46,11 @@ public final class ChoiceSetting<E extends Enum<E>> extends Setting {
 	@Override
 	public void reset() {
 		this.value = this.defaultValue;
+	}
+
+	@Override
+	public boolean isDefault() {
+		return this.value == this.defaultValue;
 	}
 
 	@Override
@@ -63,16 +69,5 @@ public final class ChoiceSetting<E extends Enum<E>> extends Setting {
 				}
 			}
 		}
-	}
-
-	@Override
-	public List<AbstractWidget> createWidgets(final Screen parent) {
-		Tooltip tooltip = this.tooltip();
-		return List.of(
-			CycleButton.<E>builder(ChoiceSetting::valueName, () -> this.value)
-				.withValues(this.values)
-				.withTooltip(v -> tooltip)
-				.create(0, 0, 150, 20, this.displayName(), (button, v) -> this.value = v)
-		);
 	}
 }

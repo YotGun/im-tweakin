@@ -2,7 +2,7 @@ package dev.yotgun.imtweakin.client.compat;
 
 import com.terraformersmc.modmenu.api.ConfigScreenFactory;
 import com.terraformersmc.modmenu.api.ModMenuApi;
-import dev.yotgun.imtweakin.client.gui.MainScreen;
+import dev.yotgun.imtweakin.client.gui.menu.TweakinScreen;
 
 /**
  * Adds the config button to Mod Menu's mod list. Only loaded by Mod Menu itself (through the "modmenu"
@@ -11,6 +11,6 @@ import dev.yotgun.imtweakin.client.gui.MainScreen;
 public final class ModMenuIntegration implements ModMenuApi {
 	@Override
 	public ConfigScreenFactory<?> getModConfigScreenFactory() {
-		return MainScreen::new;
+		return TweakinScreen::new;
 	}
 }

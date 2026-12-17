@@ -1,6 +1,7 @@
 package dev.yotgun.imtweakin.client.feature.survival;
 
 import dev.yotgun.imtweakin.client.config.Modules;
+import dev.yotgun.imtweakin.client.mixin.BlockItemInvoker;
 import dev.yotgun.imtweakin.client.mixin.BeaconBlockEntityAccessor;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +33,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jspecify.annotations.Nullable;
 
 /**
  * World overlays for survival, drawn with vanilla's gizmos like the light overlay: block placement preview
@@ -45,6 +47,8 @@ public final class SurvivalOverlays {
 	private static final List<BlockPos> CONTAINERS = new ArrayList<>();
 	private static final List<Beacon> BEACONS = new ArrayList<>();
 	private static int ticksUntilScan;
+	/** The level the lists were made in; a new one (another dimension or world) is scanned right away. */
+	private static @Nullable ClientLevel scanned;
 
 	private SurvivalOverlays() {
 	}
@@ -56,11 +60,13 @@ public final class SurvivalOverlays {
 			CONTAINERS.clear();
 			BEACONS.clear();
 			ticksUntilScan = 0;
+			scanned = null;
 			return;
 		}
 
-		if (--ticksUntilScan <= 0) {
+		if (--ticksUntilScan <= 0 || scanned != minecraft.level) {
 			ticksUntilScan = RESCAN_TICKS;
+			scanned = minecraft.level;
 			scan(minecraft.level, minecraft.player.blockPosition(), containers, beacons);
 		}
 	}
@@ -108,16 +114,24 @@ public final class SurvivalOverlays {
 
 	/** Called while the level is extracted for rendering, with the other world overlays. */
 	public static void emit(final Minecraft minecraft) {
+		PlacementGhost.clear();
 		ClientLevel level = minecraft.level;
 		if (level == null) {
 			return;
 		}
 
+		// The lists are from the last scan; skip anything broken since, and everything from another level.
+		boolean current = level == scanned;
+
 		if (Modules.CONTAINER_HIGHLIGHT.enabled()) {
 			int color = Modules.CONTAINER_HIGHLIGHT_COLOR.get();
 			GizmoStyle style = GizmoStyle.strokeAndFill(ARGB.opaque(color), 2.0F, color);
-			for (BlockPos pos : CONTAINERS) {
+			for (BlockPos pos : current ? CONTAINERS : List.<BlockPos>of()) {
 				BlockState state = level.getBlockState(pos);
+				if (!state.hasBlockEntity()) {
+					continue;
+				}
+
 				VoxelShape shape = state.getShape(level, pos);
 				AABB box = shape.isEmpty() ? new AABB(pos) : shape.bounds().move(pos);
 				// Through walls, so chests behind a wall can be found.
@@ -127,7 +141,11 @@ public final class SurvivalOverlays {
 
 		if (Modules.BEACON_RANGE.enabled()) {
 			int color = Modules.BEACON_RANGE_COLOR.get();
-			for (Beacon beacon : BEACONS) {
+			for (Beacon beacon : current ? BEACONS : List.<Beacon>of()) {
+				if (!(level.getBlockEntity(beacon.pos) instanceof BeaconBlockEntity)) {
+					continue;
+				}
+
 				// The same box vanilla gives effects to: the range around the beacon, up to the top of the world.
 				int range = beacon.levels * 10 + 10;
 				AABB box = new AABB(beacon.pos).inflate(range).expandTowards(0.0, level.getHeight(), 0.0);
@@ -169,13 +187,14 @@ public final class SurvivalOverlays {
 			return;
 		}
 
-		BlockPlaceContext context = new BlockPlaceContext(player, hand, stack, hit);
-		if (!context.canPlace()) {
+		BlockItem item = (BlockItem) stack.getItem();
+		BlockPlaceContext context = item.updatePlacementContext(new BlockPlaceContext(player, hand, stack, hit));
+		if (context == null || !context.canPlace()) {
 			return;
 		}
 
-		BlockItem item = (BlockItem) stack.getItem();
-		BlockState state = item.getBlock().getStateForPlacement(context);
+		// Ask the item, not its block: a sign or torch aimed at a wall places the wall version.
+		BlockState state = ((BlockItemInvoker) item).imtweakin$getPlacementState(context);
 		BlockPos pos = context.getClickedPos();
 		if (state == null || !state.canSurvive(level, pos)) {
 			return;
@@ -187,6 +206,11 @@ public final class SurvivalOverlays {
 		}
 
 		float opacity = Modules.PLACEMENT_PREVIEW_OPACITY.getFloat();
+		if (PlacementGhost.set(level, state, pos, opacity)) {
+			return;
+		}
+
+		// Blocks drawn by a block entity renderer (chests, signs) have no model to show, so outline their shape.
 		GizmoStyle style = GizmoStyle.strokeAndFill(ARGB.white(opacity), 1.5F, ARGB.white(opacity * 0.5F));
 		for (AABB box : shape.toAabbs()) {
 			Gizmos.cuboid(box.move(pos), style);

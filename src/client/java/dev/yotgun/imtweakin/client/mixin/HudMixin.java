@@ -2,13 +2,13 @@ package dev.yotgun.imtweakin.client.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import dev.yotgun.imtweakin.client.config.Modules;
+import dev.yotgun.imtweakin.client.feature.CameraControl;
 import dev.yotgun.imtweakin.client.feature.EffectVisuals;
 import dev.yotgun.imtweakin.client.feature.FoodInfo;
-import dev.yotgun.imtweakin.client.feature.inventory.ItemBars;
-import com.llamalad7.mixinextras.sugar.Local;
-import net.minecraft.client.gui.Font;
-import net.minecraft.world.item.ItemStack;
+import dev.yotgun.imtweakin.client.feature.inventory.SlotLocks;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -22,16 +22,22 @@ import net.minecraft.world.effect.MobEffect;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** Pumpkin Overlay (10), Powder Snow Overlay (11), the nausea overlay of Clearer Potion Effects (16) and Food Info (37). */
+/** Pumpkin Overlay (10), Powder Snow Overlay (11), the nausea overlay of Clearer Potion Effects (16), Food Info (37) and Item Lock (53). */
 @Mixin(Hud.class)
 abstract class HudMixin {
+	/** Third Person: draw the crosshair in the back view too. */
+	@ModifyExpressionValue(method = "extractCrosshair", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/CameraType;isFirstPerson()Z"))
+	private boolean imtweakin$thirdPersonCrosshair(final boolean firstPerson) {
+		return firstPerson || CameraControl.thirdPersonCrosshair(Minecraft.getInstance());
+	}
+
 	private static final String TEXTURE_OVERLAY =
 		"Lnet/minecraft/client/gui/Hud;extractTextureOverlay(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/resources/Identifier;F)V";
 
 	/** Overlays from worn items (in vanilla only the carved pumpkin). */
 	@WrapOperation(method = "extractCameraOverlays", at = @At(value = "INVOKE", target = TEXTURE_OVERLAY, ordinal = 0))
 	private void imtweakin$pumpkin(final Hud hud, final GuiGraphicsExtractor graphics, final Identifier texture, final float alpha, final Operation<Void> original) {
-		float opacity = Modules.PUMPKIN_BLUR.enabled() ? Modules.PUMPKIN_BLUR_OPACITY.getFloat() : 1.0F;
+		float opacity = Modules.NO_RENDER.enabled() ? Modules.PUMPKIN_BLUR_OPACITY.getFloat() : 1.0F;
 		if (opacity > 0.0F) {
 			original.call(hud, graphics, texture, alpha * opacity);
 		}
@@ -39,9 +45,38 @@ abstract class HudMixin {
 
 	@WrapOperation(method = "extractCameraOverlays", at = @At(value = "INVOKE", target = TEXTURE_OVERLAY, ordinal = 1))
 	private void imtweakin$powderSnow(final Hud hud, final GuiGraphicsExtractor graphics, final Identifier texture, final float alpha, final Operation<Void> original) {
-		float opacity = Modules.POWDER_SNOW.enabled() ? Modules.POWDER_SNOW_OPACITY.getFloat() : 1.0F;
+		float opacity = Modules.NO_RENDER.enabled() ? Modules.POWDER_SNOW_OPACITY.getFloat() : 1.0F;
 		if (opacity > 0.0F) {
 			original.call(hud, graphics, texture, alpha * opacity);
+		}
+	}
+
+	/** No Render: overlays and HUD parts that can be hidden. */
+	@Inject(method = "extractPortalOverlay", at = @At("HEAD"), cancellable = true)
+	private void imtweakin$noPortalOverlay(final GuiGraphicsExtractor graphics, final float alpha, final CallbackInfo ci) {
+		if (Modules.NO_RENDER.enabled() && Modules.NO_RENDER_PORTAL.get()) {
+			ci.cancel();
+		}
+	}
+
+	@Inject(method = "extractVignette", at = @At("HEAD"), cancellable = true)
+	private void imtweakin$noVignette(final GuiGraphicsExtractor graphics, final net.minecraft.world.entity.Entity camera, final CallbackInfo ci) {
+		if (Modules.NO_RENDER.enabled() && Modules.NO_RENDER_VIGNETTE.get()) {
+			ci.cancel();
+		}
+	}
+
+	@Inject(method = "extractScoreboardSidebar", at = @At("HEAD"), cancellable = true)
+	private void imtweakin$noScoreboard(final GuiGraphicsExtractor graphics, final CallbackInfo ci) {
+		if (Modules.NO_RENDER.enabled() && Modules.NO_RENDER_SCOREBOARD.get()) {
+			ci.cancel();
+		}
+	}
+
+	@Inject(method = "extractSelectedItemName", at = @At("HEAD"), cancellable = true)
+	private void imtweakin$noItemName(final GuiGraphicsExtractor graphics, final CallbackInfo ci) {
+		if (Modules.NO_RENDER.enabled() && Modules.NO_RENDER_ITEM_NAME.get()) {
+			ci.cancel();
 		}
 	}
 
@@ -80,17 +115,12 @@ abstract class HudMixin {
 		FoodInfo.end(graphics, player);
 	}
 
-	/** #58 Hotbar item count: hotbar items show how many of them are in the whole inventory. */
-	@WrapOperation(method = "extractSlot", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;itemDecorations(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;II)V"))
-	private void imtweakin$hotbarCount(
-		final GuiGraphicsExtractor graphics, final Font font, final ItemStack stack, final int x, final int y, final Operation<Void> original,
-		@Local(argsOnly = true) final Player player
-	) {
-		String total = ItemBars.hotbarCount(player, stack);
-		if (total == null) {
-			original.call(graphics, font, stack, x, y);
-		} else {
-			graphics.itemDecorations(font, stack, x, y, total);
+	/** Item Lock (#53): the lock icon on locked hotbar and offhand items while playing, not only in the inventory. */
+	@Inject(method = "extractItemHotbar", at = @At("TAIL"))
+	private void imtweakin$hotbarLocks(final GuiGraphicsExtractor graphics, final CallbackInfo ci) {
+		LocalPlayer player = Minecraft.getInstance().player;
+		if (player != null && Minecraft.getInstance().getCameraEntity() == player) {
+			SlotLocks.extractHotbar(graphics, player);
 		}
 	}
 }

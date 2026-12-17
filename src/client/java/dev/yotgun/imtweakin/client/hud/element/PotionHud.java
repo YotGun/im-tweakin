@@ -74,8 +74,8 @@ public final class PotionHud extends HudModule {
 			graphics.blitSprite(GuiPipeline.TEXTURED, Hud.getMobEffectSprite(entry.effect), iconX, y, 18, 18);
 			int nameX = right ? iconX - 2 - this.font().width(entry.name) : 20;
 			int timeX = right ? iconX - 2 - this.font().width(entry.duration) : 20;
-			graphics.text(this.font(), entry.name, nameX, y, WHITE, true);
-			graphics.text(this.font(), entry.duration, timeX, y + 9, entry.warning ? RED : GRAY, true);
+			this.text(graphics, entry.name, nameX, y, VALUE);
+			this.text(graphics, entry.duration, timeX, y + 9, entry.warning ? DANGER : LABEL);
 			y += ROW;
 		}
 	}

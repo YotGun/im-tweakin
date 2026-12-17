@@ -2,11 +2,6 @@ package dev.yotgun.imtweakin.client.config;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
-import java.util.List;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.CycleButton;
-import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.screens.Screen;
 
 public final class BoolSetting extends Setting {
 	private final boolean defaultValue;
@@ -32,6 +27,11 @@ public final class BoolSetting extends Setting {
 	}
 
 	@Override
+	public boolean isDefault() {
+		return this.value == this.defaultValue;
+	}
+
+	@Override
 	public JsonElement toJson() {
 		return new JsonPrimitive(this.value);
 	}
@@ -41,15 +41,5 @@ public final class BoolSetting extends Setting {
 		if (json.isJsonPrimitive() && json.getAsJsonPrimitive().isBoolean()) {
 			this.value = json.getAsBoolean();
 		}
-	}
-
-	@Override
-	public List<AbstractWidget> createWidgets(final Screen parent) {
-		Tooltip tooltip = this.tooltip();
-		return List.of(
-			CycleButton.onOffBuilder(this.value)
-				.withTooltip(v -> tooltip)
-				.create(0, 0, 150, 20, this.displayName(), (button, v) -> this.value = v)
-		);
 	}
 }

@@ -1,7 +1,6 @@
-# Automatically build the project and run any configured tests for every push
-# and submitted pull request. This can help catch issues that only occur on
-# certain platforms or Java versions, and provides a first line of defence
-# against bad commits.
+# Builds the mod on every push and pull request. The finished mod jar is attached to the
+# workflow run as a plain .jar (not zipped): open the run on GitHub and download it from
+# the Artifacts section at the bottom of the summary page.
 
 name: build
 on: [pull_request, push]
@@ -19,12 +18,20 @@ jobs:
         with:
           java-version: '25'
           distribution: 'microsoft'
+      - name: setup gradle
+        # Caches Gradle and Loom's Minecraft files between runs, so later builds are faster.
+        uses: gradle/actions/setup-gradle@v6
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
       - name: build
         run: ./gradlew build
-      - name: capture build artifacts
+      - name: upload mod jar
         uses: actions/upload-artifact@v7
         with:
-          name: Artifacts
-          path: build/libs/
+          # Only the mod itself, not the sources jar. With archive set to false the file is
+          # uploaded as-is (one file only), and the artifact is named after the file.
+          path: |
+            build/libs/*.jar
+            !build/libs/*-sources.jar
+          archive: false
+          if-no-files-found: error

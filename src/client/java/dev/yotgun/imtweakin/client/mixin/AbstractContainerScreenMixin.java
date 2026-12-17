@@ -23,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Inventory tweaks inside container screens: the split-stack shift-click fix (#52, always on), mouse tweaks
+ * Inventory tweaks inside container screens: the split-stack double-click fixes (#52, always on), mouse tweaks
  * (#52), slot locks (#53) and the search and lock overlays (#53, #59).
  */
 @Mixin(AbstractContainerScreen.class)
@@ -60,14 +60,23 @@ abstract class AbstractContainerScreenMixin<T extends AbstractContainerMenu> ext
 	}
 
 	/**
-	 * Bug fix: shift + double-click moves every stack of that item, and vanilla counts any two quick clicks on
-	 * the same slot as a double-click. So after splitting a stack and placing half of it with a click, a quick
-	 * shift-click on that half moved both halves. Now the shift version only counts if the first click was a
-	 * shift-click too.
+	 * Bug fixes for split stacks. Vanilla counts any two quick clicks on the same slot as a double-click, and a
+	 * double-click gathers every stack of that item:
+	 * <ul>
+	 *   <li>Shift: after splitting a stack and placing half of it with a click, a quick shift-click on that half
+	 *       moved both halves. Now the shift version only counts if the first click was a shift-click too.</li>
+	 *   <li>Pick up: after placing half of a split stack with a click, quickly clicking it again to pick it back up
+	 *       gathered the whole stack onto the cursor. A real double-click picks a stack up with the first click and
+	 *       gathers with the second, so the cursor is never empty at the second click; now that is required.</li>
+	 * </ul>
 	 */
 	@Inject(method = "mouseClicked", at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;doubleclick:Z", opcode = Opcodes.PUTFIELD, shift = At.Shift.AFTER))
-	private void imtweakin$fixSplitStackShiftClick(final MouseButtonEvent event, final boolean doubleClick, final CallbackInfoReturnable<Boolean> cir) {
-		if (this.doubleclick && event.hasShiftDown() && !this.imtweakin$previousClickMoved) {
+	private void imtweakin$fixSplitStackDoubleClick(final MouseButtonEvent event, final boolean doubleClick, final CallbackInfoReturnable<Boolean> cir) {
+		if (!this.doubleclick) {
+			return;
+		}
+
+		if (event.hasShiftDown() ? !this.imtweakin$previousClickMoved : this.menu.getCarried().isEmpty()) {
 			this.doubleclick = false;
 		}
 	}
@@ -83,6 +92,13 @@ abstract class AbstractContainerScreenMixin<T extends AbstractContainerMenu> ext
 	private void imtweakin$lockedSlot(final @Nullable SlotWidget slotWidget, final int slotId, final int button, final ContainerInput input, final CallbackInfo ci) {
 		int id = slotWidget != null ? slotWidget.slot().index : slotId;
 		if (SlotLocks.blocksClick(this.menu, id, button, input)) {
+			ci.cancel();
+		}
+	}
+
+	@Inject(method = "onClose", at = @At("HEAD"), cancellable = true)
+	private void imtweakin$lockedItemWouldDrop(final CallbackInfo ci) {
+		if (SlotLocks.blocksClose(this.menu, this.minecraft.player)) {
 			ci.cancel();
 		}
 	}

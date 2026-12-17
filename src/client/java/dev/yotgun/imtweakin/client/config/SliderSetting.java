@@ -2,14 +2,10 @@ package dev.yotgun.imtweakin.client.config;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
-import dev.yotgun.imtweakin.client.gui.widget.SettingSlider;
-import java.util.List;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
-/** A number picked with a vanilla-style slider. Stored as a double; use {@link #getInt()} for whole numbers. */
+/** A number picked with a slider. Stored as a double; use {@link #getInt()} for whole numbers. */
 public final class SliderSetting extends Setting {
 	private final double defaultValue;
 	private final double min;
@@ -44,8 +40,19 @@ public final class SliderSetting extends Setting {
 		this.value = this.clampAndSnap(value);
 	}
 
-	public Component label() {
-		return this.format.format(this.displayName(), this.value);
+	/** The value as shown next to the slider, e.g. "50%" or "4 blocks". */
+	public Component valueText() {
+		return this.format.value(this.value);
+	}
+
+	/** The text the value would have at slider position {@code slider} (0–1), to size the slider's label. */
+	public Component valueTextAt(final double slider) {
+		return this.format.value(this.clampAndSnap(Mth.lerp(slider, this.min, this.max)));
+	}
+
+	/** One step as a fraction of the slider, for the arrow keys. At least 1% so huge ranges still move. */
+	public double sliderStep() {
+		return this.max == this.min ? 1.0 : Math.max(this.step / (this.max - this.min), 0.01);
 	}
 
 	/** Maps the value to the 0–1 position of the slider handle. */
@@ -70,6 +77,11 @@ public final class SliderSetting extends Setting {
 	}
 
 	@Override
+	public boolean isDefault() {
+		return this.value == this.defaultValue;
+	}
+
+	@Override
 	public JsonElement toJson() {
 		return new JsonPrimitive(this.value);
 	}
@@ -79,10 +91,5 @@ public final class SliderSetting extends Setting {
 		if (json.isJsonPrimitive() && json.getAsJsonPrimitive().isNumber()) {
 			this.set(json.getAsDouble());
 		}
-	}
-
-	@Override
-	public List<AbstractWidget> createWidgets(final Screen parent) {
-		return List.of(new SettingSlider(this, 150));
 	}
 }

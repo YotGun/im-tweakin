@@ -1,13 +1,10 @@
 package dev.yotgun.imtweakin.client.config;
 
 import com.google.gson.JsonElement;
-import java.util.List;
 import java.util.function.Function;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.screens.Screen;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -22,6 +19,11 @@ public final class VanillaOptionSetting extends Setting {
 		this.option = option;
 	}
 
+	/** The vanilla option this setting shows. */
+	public OptionInstance<?> option() {
+		return this.option.apply(Minecraft.getInstance().options);
+	}
+
 	@Override
 	public void reset() {
 	}
@@ -33,11 +35,5 @@ public final class VanillaOptionSetting extends Setting {
 
 	@Override
 	public void fromJson(final JsonElement json) {
-	}
-
-	@Override
-	public List<AbstractWidget> createWidgets(final Screen parent) {
-		Options options = Minecraft.getInstance().options;
-		return List.of(this.option.apply(options).createButton(options, 0, 0, 150));
 	}
 }

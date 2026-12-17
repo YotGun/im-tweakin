@@ -13,9 +13,7 @@ import org.jspecify.annotations.Nullable;
 /** #32: your ping and the server's ticks per second. */
 public final class PingTpsHud extends HudModule {
 	private @Nullable Component ping;
-	private int pingColor;
 	private @Nullable Component tps;
-	private int tpsColor;
 
 	public PingTpsHud() {
 		super(Modules.PING_TPS);
@@ -27,14 +25,14 @@ public final class PingTpsHud extends HudModule {
 		this.tps = null;
 		if (Modules.PING_TPS_PING.get()) {
 			int latency = this.latency();
-			this.ping = Component.translatable("imtweakin.hud.ping", latency < 0 ? "-" : Integer.toString(latency));
-			this.pingColor = latency < 0 ? GRAY : latency < 80 ? GREEN : latency < 150 ? YELLOW : RED;
+			int color = latency < 0 ? VALUE : latency < 80 ? GOOD : latency < 150 ? WARNING : DANGER;
+			this.ping = Component.translatable("imtweakin.hud.ping", value(latency < 0 ? "-" : Integer.toString(latency), color));
 		}
 
 		if (Modules.PING_TPS_TPS.get()) {
 			double tps = TpsTracker.tps();
-			this.tps = Component.translatable("imtweakin.hud.tps", tps < 0.0 ? "-" : String.format(Locale.ROOT, "%.1f", tps));
-			this.tpsColor = tps < 0.0 ? GRAY : tps >= 18.0 ? GREEN : tps >= 12.0 ? YELLOW : RED;
+			int color = tps < 0.0 ? VALUE : tps >= 18.0 ? GOOD : tps >= 12.0 ? WARNING : DANGER;
+			this.tps = Component.translatable("imtweakin.hud.tps", value(tps < 0.0 ? "-" : String.format(Locale.ROOT, "%.1f", tps), color));
 		}
 
 		int lines = (this.ping == null ? 0 : 1) + (this.tps == null ? 0 : 1);
@@ -51,12 +49,12 @@ public final class PingTpsHud extends HudModule {
 	protected void draw(final GuiGraphicsExtractor graphics) {
 		int y = 0;
 		if (this.ping != null) {
-			this.line(graphics, this.ping, y, this.pingColor);
+			this.line(graphics, this.ping, y, LABEL);
 			y += LINE;
 		}
 
 		if (this.tps != null) {
-			this.line(graphics, this.tps, y, this.tpsColor);
+			this.line(graphics, this.tps, y, LABEL);
 		}
 	}
 

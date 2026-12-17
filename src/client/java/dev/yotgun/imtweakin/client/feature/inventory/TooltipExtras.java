@@ -27,7 +27,7 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Extra tooltip lines: #55 anvil repair cost and max enchantment levels, #56 food values and the effects of
+ * Extra tooltip lines: #54 durability, #55 anvil repair cost and max enchantment levels, #56 food values and the effects of
  * food (vanilla only lists the effects of potions). Also hides vanilla's "contains" lines when the container
  * preview (#49) shows the items instead.
  */
@@ -52,6 +52,15 @@ public final class TooltipExtras {
 			&& Modules.SHULKER_PREVIEW_ENDER.get()
 			&& EnderChestCache.items(net.minecraft.client.Minecraft.getInstance()) == null) {
 			lines.add(1, Component.translatable("imtweakin.tooltip.ender_chest_unknown").withStyle(ChatFormatting.GRAY));
+		}
+
+		// #54 Durability Info: advanced tooltips (F3 + H) already show durability on damaged items.
+		if (Modules.DURABILITY_COLORS.enabled() && Modules.DURABILITY_COLORS_TOOLTIP.get() && stack.isDamageableItem()
+			&& !(flag.isAdvanced() && stack.isDamaged())) {
+			int max = stack.getMaxDamage();
+			int left = max - stack.getDamageValue();
+			Component value = Component.literal(left + " / " + max).withColor(ItemBars.barColor(stack, stack.getBarColor()));
+			insertBeforeAdvanced(lines, flag, Component.translatable("imtweakin.tooltip.durability", value).withStyle(ChatFormatting.GRAY));
 		}
 
 		if (Modules.TOOLTIP_COSTS.enabled()) {

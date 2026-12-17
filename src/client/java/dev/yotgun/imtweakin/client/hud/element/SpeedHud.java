@@ -53,7 +53,7 @@ public final class SpeedHud extends HudModule {
 		double speed = Modules.SPEED_VERTICAL.get() ? Math.sqrt(horizontal * horizontal + vertical * vertical) : horizontal;
 		boolean kmh = Modules.SPEED_UNIT.is(SpeedUnit.KILOMETERS_PER_HOUR);
 		String number = String.format(Locale.ROOT, "%.2f", kmh ? speed * 3.6 : speed);
-		this.text = Component.translatable(kmh ? "imtweakin.hud.speed.kmh" : "imtweakin.hud.speed.bps", number);
+		this.text = Component.translatable(kmh ? "imtweakin.hud.speed.kmh" : "imtweakin.hud.speed.bps", value(number));
 		this.width = this.font().width(this.text);
 		this.height = LINE - 1;
 		return true;
@@ -61,6 +61,6 @@ public final class SpeedHud extends HudModule {
 
 	@Override
 	protected void draw(final GuiGraphicsExtractor graphics) {
-		this.line(graphics, this.text, 0, WHITE);
+		this.line(graphics, this.text, 0, LABEL);
 	}
 }

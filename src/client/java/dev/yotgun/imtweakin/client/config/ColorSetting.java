@@ -2,13 +2,9 @@ package dev.yotgun.imtweakin.client.config;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonPrimitive;
-import dev.yotgun.imtweakin.client.gui.widget.ColorButton;
-import java.util.List;
 import java.util.Locale;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.screens.Screen;
 
-/** An ARGB color picked with the color picker screen. Saved as "#AARRGGBB". */
+/** An ARGB color picked with the color picker. Saved as "#AARRGGBB". */
 public final class ColorSetting extends Setting {
 	private final int defaultValue;
 	private final boolean hasAlpha;
@@ -68,6 +64,11 @@ public final class ColorSetting extends Setting {
 	}
 
 	@Override
+	public boolean isDefault() {
+		return this.value == this.defaultValue;
+	}
+
+	@Override
 	public JsonElement toJson() {
 		return new JsonPrimitive(toHex(this.value, true));
 	}
@@ -80,10 +81,5 @@ public final class ColorSetting extends Setting {
 				this.set(parsed);
 			}
 		}
-	}
-
-	@Override
-	public List<AbstractWidget> createWidgets(final Screen parent) {
-		return List.of(new ColorButton(this, parent, 150));
 	}
 }

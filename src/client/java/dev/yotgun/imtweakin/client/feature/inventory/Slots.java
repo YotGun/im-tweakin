@@ -1,6 +1,7 @@
 package dev.yotgun.imtweakin.client.feature.inventory;
 
 import dev.yotgun.imtweakin.client.mixin.AbstractContainerScreenAccessor;
+import dev.yotgun.imtweakin.client.mixin.CreativeSlotWrapperAccessor;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -22,9 +23,23 @@ public final class Slots {
 	private Slots() {
 	}
 
-	/** Container screens the tweaks work in. The creative inventory has its own slot rules, so it is left alone. */
+	/** Container screens the tweaks work in. In the creative menu that is its Inventory tab. */
 	public static boolean supported(final @Nullable Object screen) {
-		return screen instanceof AbstractContainerScreen<?> && !(screen instanceof CreativeModeInventoryScreen);
+		if (screen instanceof CreativeModeInventoryScreen creative) {
+			return creative.isInventoryOpen();
+		}
+
+		return screen instanceof AbstractContainerScreen<?>;
+	}
+
+	/** The real slot behind the creative Inventory tab's wrapper slots; other slots are returned as they are. */
+	public static Slot unwrap(final Slot slot) {
+		return slot instanceof CreativeSlotWrapperAccessor wrapper ? wrapper.imtweakin$target() : slot;
+	}
+
+	/** The index of a player slot in the player's {@link Inventory}: 0–8 hotbar, 9–35 main, 36–39 armour, 40 offhand. */
+	public static int inventoryIndex(final Slot slot) {
+		return unwrap(slot).getContainerSlot();
 	}
 
 	public static @Nullable Slot hovered(final AbstractContainerScreen<?> screen) {
@@ -33,6 +48,14 @@ public final class Slots {
 	}
 
 	public static void click(final Minecraft minecraft, final AbstractContainerMenu menu, final int slot, final int button, final ContainerInput input) {
+		if (menu instanceof CreativeModeInventoryScreen.ItemPickerMenu) {
+			// The creative Inventory tab: click the survival inventory the way the creative screen does. Its slots
+			// are numbered the same, and the changes reach the server as creative slot updates.
+			minecraft.player.inventoryMenu.clicked(slot, button, input, minecraft.player);
+			minecraft.player.inventoryMenu.broadcastChanges();
+			return;
+		}
+
 		minecraft.gameMode.handleContainerInput(menu.containerId, slot, button, input, minecraft.player);
 	}
 

@@ -48,7 +48,7 @@ public final class TooltipPreviews {
 			return Optional.of(container);
 		}
 
-		if (Modules.MAP_PREVIEW.enabled()) {
+		if (Modules.MAP_PREVIEW.enabled() && (!Modules.MAP_PREVIEW_SHIFT.get() || Minecraft.getInstance().hasShiftDown())) {
 			MapId id = stack.get(DataComponents.MAP_ID);
 			Minecraft minecraft = Minecraft.getInstance();
 			if (id != null && minecraft.level != null && MapItem.getSavedData(id, minecraft.level) != null) {
@@ -65,7 +65,15 @@ public final class TooltipPreviews {
 
 	/** Whether the preview is on but waits for Shift, so the tooltip can say so. */
 	public static boolean waitingForShift(final ItemStack stack) {
-		return Modules.SHULKER_PREVIEW.enabled() && Modules.SHULKER_PREVIEW_SHIFT.get() && !Minecraft.getInstance().hasShiftDown() && items(stack) != null;
+		if (Minecraft.getInstance().hasShiftDown()) {
+			return false;
+		}
+
+		if (Modules.MAP_PREVIEW.enabled() && Modules.MAP_PREVIEW_SHIFT.get() && stack.has(DataComponents.MAP_ID)) {
+			return true;
+		}
+
+		return Modules.SHULKER_PREVIEW.enabled() && Modules.SHULKER_PREVIEW_SHIFT.get() && items(stack) != null;
 	}
 
 	private static @Nullable ContainerTooltip container(final ItemStack stack) {

@@ -23,8 +23,9 @@ These apply to every feature. Re-check them at the end of each phase.
 - [x] Every feature has its own on/off toggle. Off = exactly vanilla behaviour.
 - [x] **Vanilla** button: turns every feature off (keeps their settings so they can be turned back on).
 - [x] **PvP preset** button: turns on the PvP-related modules in one click.
-- [x] Menus look like Minecraft's own options screens (vanilla widgets, layout, sounds, text).
-- [x] Resource-pack friendly: only vanilla widget sprites, the vanilla font and translatable text (lang file), so packs that restyle the GUI or font also restyle this mod.
+- [x] One design language for the menu, the HUD editor, the slime chunk map, toasts and every HUD element (Phase 7): dark rounded surfaces, one accent colour (changeable), no text shadows on backgrounds, the vanilla font and click sounds. Replaces the earlier vanilla-widget look on purpose.
+- [x] Text is translatable (lang file) and drawn with the vanilla font, so font packs still apply. The menu and HUD backgrounds are drawn by the mod, so GUI resource packs no longer restyle them.
+- [x] The menu can be found without Mod Menu or the key: a button on the title screen and pause menu (can be turned off), and a one-time hint toast until the menu has been opened.
 - [x] Sounds use only sound events that already exist in the game.
 - [x] Mod Menu integration (config button in the Mods list). Mod Menu stays optional.
 - [x] Performance: no per-frame allocations or heavy work when a feature is off; compatible with Sodium and other performance mods (avoid replacing renderers; prefer small, targeted mixins).
@@ -41,6 +42,7 @@ These apply to every feature. Re-check them at the end of each phase.
 | 4 | Inventory & items (49–60), including the split-stack shift-click bug fix | **Done** (2026-12-16) |
 | 5 | Survival QoL (61–75) | **Done** (2026-12-16) |
 | 6 | Automation (77, autoclicker) | **Done** (2026-12-16) |
+| 7 | UI redesign: new menu, HUD editor, seed map and HUD style; title/pause menu buttons | **Done** (2026-12-16) |
 
 ---
 
@@ -66,8 +68,26 @@ These apply to every feature. Re-check them at the end of each phase.
 - [x] HUD editor (41): drag to move with snapping to edges and centre, scroll to resize, right-click to reset; opened from the main menu or any HUD module's screen; works from the title screen (item elements show a placeholder there) and in a world
 - [x] Combat tracker: CPS, combo, reach and last target, used by several HUD elements. Hits are confirmed by the server's damage event, so it works the same in singleplayer and multiplayer
 - [x] TPS tracker: integrated server tick time in singleplayer, world-time packets in multiplayer
-- [x] Vanilla look: tooltip background, heart and effect sprites, item bar colors and the vanilla font, so resource packs restyle the HUD as well
+- [x] ~~Vanilla look: tooltip background, heart and effect sprites~~ — replaced by the shared HUD style in Phase 7 (effect sprites and item bar colours are still vanilla's)
 - Tested in game with a temporary script (flat test world, screenshots and log checks), not by hand. Clicking and dragging in the HUD editor, and real mouse clicks for CPS, were not tested.
+
+---
+
+## Phase 7 — UI redesign
+
+One design language for every screen and the HUD. Shared pieces live in `gui/ui` (theme colours, rounded
+shapes, glyphs, switch, slider, segmented choice, buttons, text field, key bind, colour picker, toast).
+
+- [x] Menu (`gui/menu/TweakinScreen`): one window with a sidebar (search, All, the 7 categories, General, Edit HUD) and a content area with a breadcrumb and Back. Feature tiles toggle with their switch and open their page with a click. Typing anywhere searches (names, settings, key binds, descriptions); Esc clears search, then goes back, then closes. The menu reopens where it was left.
+- [x] Feature pages: header with icon, description and on/off switch; settings card with per-setting reset; the feature's key binds (rebind in place, conflicts in yellow); Edit Position / Open Seed Map / F3 buttons where they apply; waypoints edited inline; Reset to Defaults with a second-click confirm.
+- [x] Vanilla options shown in the menu (e.g. FOV effects, toggle sprint) use the same controls and still change the vanilla setting.
+- [x] General page: presets (Vanilla asks for a second click), Interface settings (accent colour, HUD backgrounds and opacity, title/pause buttons, animations), the menu key, version.
+- [x] Colour picker: saturation/brightness square, hue and opacity bars, the 16 dye colours, hex box, Default; changes apply live.
+- [x] HUD editor: dock with Elements / Reset All / Done and the shortcuts, at whichever edge (top or bottom) covers less of the HUD; Elements list toggles elements without leaving; snapping to screen and other elements with guide lines; name and size chip while resizing.
+- [x] Slime chunk map replaced by the Seed Map (see 39).
+- [x] HUD: every element on the same rounded chip (opacity adjustable, can be turned off for plain shadowed text); labels soft grey, values bright; green/yellow/red only where it means something (ping, TPS, durability, target health); keystrokes light up in the accent colour; pickup lines get one chip each; target info has a health bar.
+- [x] Entry points: menu button in the title screen's and pause menu's icon row; first-run toast ("Press Right Shift or click the slider icon") until the menu has been opened once.
+- Tested in game with a temporary script (screenshots of every menu page, the colour picker, search, the HUD editor and the slime chunk map on the title screen and in a flat test world; the HUD with and without backgrounds; the pause menu button), not by hand. Clicking, dragging, typing and the dock switching edges while dragging were not tested.
 
 ---
 
@@ -76,7 +96,8 @@ These apply to every feature. Re-check them at the end of each phase.
 ### PvP visuals
 
 - [x] **1. Low fire** — slider for how low the first-person fire overlay sits. By default this does **not** change fire seen in the world; a separate toggle also applies it to in-world fire. Option to hide the overlay completely. *Not tested yet:* the toggle that also lowers in-world fire.
-- [x] **2. Totem animation size** — scale slider. Option to replace the totem with a 3D model using the player's own skin, or any player's skin (enter a username). Option to hide the animation completely. *Not tested yet:* another player's skin (needs a username lookup).
+- [x] **Better Totem** (2 + 3 + 22 combined on 2026-12-17) — one module with three parts that each have a toggle: Animation (2, 3), Counter (22, HUD element) and **Auto Totem** (off by default, after Meteor Client): keeps a totem in the offhand. Smart mode only when you could die soon (health + absorption at or below the threshold, gliding, a fall that would take you below it, or end crystals within 12 blocks); Always mode all the time. Uses the same click as the F swap key, so it works on servers; skips creative, open containers, items on the cursor and locked slots; optional delay. *Not tested yet:* the fall and end crystal checks, Always mode, multiplayer.
+- [x] **2. Totem animation size** — scale slider. Option to replace the totem with a 3D model using the player's own skin, or any player's skin (enter a username); the model faces you at the peak of the animation. With a player model, "Totem Item Too" (on by default) also draws the totem item as the player: in hand, in the inventory, dropped and in item frames. Option to hide the animation completely. *Not tested yet:* another player's skin (needs a username lookup).
 - [x] **3. Totem animation position & duration** — sliders (part of the same Totem Animation module as 2). *Not tested yet:* position and duration sliders.
 - [x] **4. Low shield** — slider for how low the held shield sits. *Not tested yet:* not compared side by side with vanilla.
 - [x] **5. Hit color** — change the red damage flash: color picker or presets, plus strength.
@@ -90,6 +111,7 @@ These apply to every feature. Re-check them at the end of each phase.
 - [x] **15. Clear water & lava** — less underwater fog, clearer view in lava, optional overlay removal. *Not tested yet:* lava.
 - [x] **16. Clearer potion effects** — less nausea wobble, lighter blindness/darkness. **Option to turn off negative-effect visuals entirely.** Links vanilla *Distortion Effects* and *Darkness Effect*. *Not tested yet.*
 - [x] **17. End crystal tweaks** — scale, no bounce, no spin. *Not tested yet.*
+- [x] **Short Sword** (extra) — squashes held swords to a set height (half by default), as PvP resource packs do.
 - [x] **18. Damage tilt direction** — choose between vanilla (from the attacker) and classic fixed tilt. *Not tested yet.*
 
 ### PvP HUD
@@ -99,11 +121,11 @@ All HUD elements are positioned with the HUD editor (41).
 - [x] **19. Armor durability HUD** — as number, percent or bar. *Not tested yet:* number and bar styles (percent was tested).
 - [x] **20. Held item info** — durability and how many of the held item you have (arrows, pearls, totems…).
 - [x] **21. Potion effect HUD** — big timers, warning when an effect is about to run out. Option to hide vanilla's effect icons. *Not tested yet:* the warning sound.
-- [x] **22. Totem counter**
+- [x] **22. Totem counter** — part of Better Totem since 2026-12-17.
 - [x] **23. Ender pearl cooldown indicator**
 - [x] **24. Shield disabled indicator** — shows when an axe disabled your shield and for how long. *Not tested yet:* a real axe hit (tested with a cooldown set directly).
 - [x] **25. Attack cooldown indicator** — clearer custom indicator.
-- [x] **26. CPS counter** *Not tested yet:* real mouse clicks.
+- [x] **26. CPS counter** — removed as its own module on 2026-12-16; Keystrokes already shows CPS.
 - [x] **27. Keystrokes** *Not tested yet:* real key presses.
 - [x] **28. Combo & reach display**
 - [x] **29. Target info** — health and armor of the player you are fighting.
@@ -113,13 +135,13 @@ All HUD elements are positioned with the HUD editor (41).
 
 ### General HUD
 
-- [x] **33. Coordinates** — XYZ, facing, biome, Nether/Overworld conversion (only shown in those two dimensions).
+- [x] **33. Coordinates** — XYZ, facing, biome, Nether/Overworld conversion (only shown in those two dimensions); positions are hidden (facing stays) when the server turns on reducedDebugInfo, like F3.
 - [x] **34. FPS display**
 - [x] **35. Clock & day counter** — 12 or 24 hour, optional day number. **No** "night is coming" warning.
 - [x] **36. Speed display** — m/s or km/h, optionally with vertical speed. Measures the vehicle when riding. *Not tested yet:* riding.
-- [x] **37. Saturation & hunger preview** — gold saturation overlay on the food bar, and a pulsing preview of what the held food will restore (uses the Hunger sprites while you have Hunger).
+- [x] **37. Saturation & hunger preview** — saturation is a yellow overlay on the food icons (steady for what you have, pulsing for what the held food adds; no numbers since 2026-12-17), and a pulsing preview of what the held food will restore (uses the Hunger sprites while you have Hunger).
 - [x] **38. Light level overlay** — marks where mobs can spawn (red = always, yellow = only at night) or shows the light number on every block; range setting. Rescans every half second, capped so it stays cheap.
-- [x] **39. Chunk borders & slime chunks** — chunk borders (uses vanilla's own renderer; skipped while F3+G is on), slime chunks highlighted on the ground. In singleplayer the world seed is used automatically; in multiplayer you enter the seed. **Built-in seed map**: "Slime Chunk Map" screen (drag to pan, scroll to zoom, hover for chunk info), opened from the module screen or a key (unbound by default). *Not tested yet:* entering a seed in multiplayer; dragging and scrolling the map by hand.
+- [x] **39. Seed Map** (replaces Chunk borders & slime chunks) — a Chunkbase-style map of any seed: biomes (surface, coloured like Chunkbase/Amidst) and structures for the Overworld, Nether and End, worked out with the game's own world generation in the background. In singleplayer it uses the running world (exact, also for data packs, flat and amplified worlds); on servers and the title screen you type the seed and it uses vanilla's default world generation. Sidebar to show or hide each structure type (with counts in view) and the layers (biomes, slime chunks, grid, waypoints); drag to move, scroll or double-click to zoom (eased), arrow keys/WASD, Space to centre on you; Go to X, Z box; spawn and player markers; hover for biome and coordinates; click a structure for Add Waypoint / Copy Coordinates. "Slime Chunks Underfoot" still outlines slime chunks on the ground around you. Opened from the module page or a key (unbound by default). Chunk border lines were dropped (vanilla F3+G draws them). Checked against vanilla's /locate in a fresh world: 17 of 18 nearest structures and 399 of 400 surface biome samples match. *Not tested yet:* by hand; entering a seed on a server.
 - [x] **40. Better boss bars** — compact spacing and a scale slider.
 - [x] **41. HUD editor** — drag and scale every HUD element. *Not tested yet:* dragging and scrolling by hand. (Built in Phase 2 with the PvP HUD.)
 
@@ -140,6 +162,7 @@ All HUD elements are positioned with the HUD editor (41).
 - [x] **51. Inventory sorting** — sort key (default R, over the part to sort) and small sort buttons beside the container and the inventory. Merges stacks first, then sorts in creative-inventory order (or by name). Works on chests, barrels, shulker boxes, dispensers, droppers and hoppers; the hotbar and locked slots are left alone. Uses normal slot clicks, so it also works on servers.
 - [x] **52. Mouse tweaks** — drag to gather the same item onto the cursor, scroll over a stack to move one item to the other side (down) or pull one back (up), shift-drag to shift-click every stack you drag over. Each tweak has its own option. In the player inventory, scrolling moves between the main inventory and the hotbar.
   - [x] **Bug fix (always on, no toggle):** after splitting a stack with right-click, placing the half with left-click and then shift-clicking it quickly, vanilla counted the two clicks as a shift + double-click and moved *every* stack of that item. Now a shift + double-click only counts if the first click was a shift-click too.
+  - [x] **Bug fix (always on, no toggle, 2026-12-17):** after splitting a stack, placing the half and picking it straight back up, vanilla counted the two clicks as a double-click and picked up the *whole* stack. Now a double-click only gathers if you already hold an item, so only the half you placed comes back. Vanilla's normal gather double-click still works.
 - [x] **53. Item & slot lock** — lock key (default K) over a slot toggles a lock (shown with the vanilla lock icon). Locked slots can't be dropped with Q or thrown out of the inventory; with "Prevent Moving" they can't be clicked, swapped or shift-clicked either. Locks are saved and are per slot, not per world.
 - [x] **54. Durability bar colors** — custom full/empty colors (fading around the colour wheel the short way), Always Show for undamaged tools, and a special full colour for a list of items (elytra, mace and trident by default).
 - [x] **55. Enchantment & repair cost in tooltips** — "Sharpness III / V" and the anvil repair cost (red when it would be "Too Expensive!").
@@ -158,13 +181,17 @@ All HUD elements are positioned with the HUD editor (41).
 - [x] **64. Waypoints** — B adds one where you stand, U opens the list (rename, 16 dye colors, show/hide, delete; also from the module's settings). Drawn with vanilla's gizmos: a beam, a box around the block and a label with the distance that stays readable when far away. Saved per world/server in `config/imtweakin-data.json`.
 - [x] **65. Block outline** — color and thickness; the defaults are vanilla's. The high contrast outline (accessibility option) is left alone.
 - [x] **66. Entity outlines** — the vanilla glowing outline on dropped items (white), players (team color), hostile mobs (red), passive mobs (green); each can be turned on separately. *Not tested yet:* players.
-- [x] **67. Tool break protection** — mining and attacking do nothing while the held item has the set durability left or less; the reason shows above the hotbar. Not in creative.
-- [x] **68. Bow/crossbow swap fix** — switching between two bows while drawing restarts the draw. Vanilla keeps drawing on the client while the server has stopped, so the arrow never fires.
+- [x] **67. Tool break protection** — mining and attacking do nothing while the held item has the set durability left or less (never more than its last quarter, so gold and wooden tools stay usable); the reason shows above the hotbar. Not in creative.
+- [x] **68. Bow/crossbow swap fix** — removed on 2026-12-16 at the user's request. It fixed this: switching between two bows while drawing restarts the draw. Vanilla keeps drawing on the client while the server has stopped, so the arrow never fires.
 - [x] **69. Block placement preview** — a see-through box where the held block would go, in the block's real shape (slabs, stairs etc.), only where it can be placed. Not shown when clicking would open a container.
 - [x] **70. Beacon range display** — the box each beacon affects (its level × 10 + 10, full height), within 64 blocks.
 - [x] **71. Container highlight** — chests, barrels, shulker boxes, ender chests, hoppers, dispensers and droppers within range, shown through walls. Rescanned once a second, not every frame.
 - [x] **72. Unfocused window** — *pause* and *mute* are separate options (someone may only want mute). Mute lowers the master volume to the set level while the window is in the background. *Not tested yet:* unfocusing the window by hand (the test window stayed focused).
 - [x] **73. Chat tweaks** — timestamps, longer history (100 → 500 by default, up to 2000), repeated messages stacked into one with a count (this is the anti-spam), and clicking a message copies it (links and commands in messages still work as before).
+- [x] **Safe Walk** (extra) — two modes since 2026-12-17: Stop (the original: you can't walk off edges) and Sneak (sneaks for you near an edge and stops sneaking once you walk away).
+- [x] **Sign Copy** (extra) — reworked on 2026-12-17: placed signs are written right away and the sign editor never opens. Copy Last Sign (on by default) uses the text of the last sign you wrote; with it off, a four-line template from the settings is used. With nothing to write (no last sign yet, or an empty template), the editor opens as usual. Right-clicking an existing blank sign also fills it in.
+- [x] **Sound Blocker** (extra) — since 2026-12-17 sounds are picked from a searchable list of every sound (like the trade refresh enchantment picker). Old typed entries still work as partial matches.
+- [x] **Item Physics** (extra) — items now tumble while they fly (from breaking blocks or dropping), then settle flat; Tumble slider for the spin speed (0 turns it off).
 - [x] **75. Better F3** — vanilla's F3 screen is already split into entries you can turn on and off (Debug Options, F3 + F6), so this adds new entries there instead of a second debug screen: `slime_chunk` and `food_stats` (hunger and saturation). The module's settings have a button to open Debug Options.
 - *Not tested yet:* Sodium, multiplayer.
 
@@ -172,6 +199,7 @@ All HUD elements are positioned with the HUD editor (41).
 
 - [x] **77a. Auto replant** — replant crops automatically after harvesting. Works in multiplayer (client-side). Crops on farmland, nether wart and cocoa; seeds can be anywhere in the inventory. *Not tested yet:* cocoa, multiplayer.
 - [x] **77b. Villager trade refresh** — automatically breaks and replaces the lectern until the wanted trade appears. Should work in multiplayer (client-side). Started/stopped with a key (unbound by default) while looking at the villager or lectern; uses an axe from the hotbar if there is one; about 1.5 s per reroll. *Not tested yet:* multiplayer.
+- [x] **Auto Elytra** (extra) — fixed on 2026-12-17: it swapped on the first jump; now only a second jump in mid-air swaps the elytra in, like vanilla gliding.
 - [x] **Autoclicker** (extra) — e.g. attack whenever the weapon is fully charged, or a fixed CPS. For AFK farms. Started/stopped with a key (unbound by default). Clicks go through the vanilla attack/use keys. *Not tested yet:* right-click mode.
 
 ---
@@ -197,4 +225,10 @@ All HUD elements are positioned with the HUD editor (41).
 - Phase 5 was tested in game with a temporary script in a flat test world: screenshots of container highlights, entity outlines (item, cow, creeper), the placement preview, the block outline (red, 3×), the beacon range, waypoints (beam, box, label), the death message and death waypoint, the waypoint screen, the tool protection message, chat timestamps and "(x3)", "Copied to clipboard", the F3 entries, the Better F3 settings and the auto-reconnect countdown; plus log checks for the waypoint key, the death waypoint, mining and hitting being blocked (pickaxe damage unchanged), the bow draw restarting after a swap, more than 100 chat messages kept, and the clipboard holding the clicked message.
 - Waypoints of singleplayer worlds are saved by folder name, so a new world with the same folder name as a deleted one gets its waypoints.
 - Vanilla 26.4 quirk (left alone): shift + double-click only moves the other stacks if the first click didn't empty the slot, because the second click lands on an empty slot.
-- TODO: `icon.png` is still the template's "Mod ID" placeholder. Needs a real icon.
+- 2026-12-16 — `icon.png` replaced with a real icon (switch-and-slider mark in the accent green), also used for the title screen button.
+- 2026-12-16 — Chunk borders (39) replaced by the Seed Map. A seed typed into the old module, and its slime chunk toggle (if the module was on), are carried over once when the config loads.
+- 2026-12-16 — Minecraft 26.4 reads input through SDL, so mouse buttons are numbered from 1 (left 1, middle 2, right 3), not GLFW's 0/1/2. Seed Map dragging and the CPS counters were fixed for this; use `InputConstants.MOUSE_BUTTON_*` or `isLeftMouse()`, never raw numbers.
+- 2026-12-16 — Feedback round: Zoom absorbed Hide Hand (config v2 migrates it and moves old defaults: Low Fire 35%, Low Shield 45%, smooth zoom off, Only When Looking on, Lower World Fire on). Removed Hotbar Item Count, CPS module, Bow Swap Fix and the old F3 debug entries; added Better F3 (off = vanilla F3). Item locks follow the item, show on the hotbar and work in creative. Tested in game with a temporary in-process script: totem doll in an item frame, low fire (first person and world), health styles, third-person crosshair and shoulder aim, placement ghost (stairs, leaves), Better F3 styles, hotbar swap cycle (world and inventory screen, client and server agree), autoclicker When Ready and its HUD.
+- 2026-12-16 — Default positions of attack, pearl and shield cooldown moved slightly apart (y 0.53 / 0.61 / 0.72) because the HUD chips make elements a little taller. Saved layouts keep their positions.
+- 2026-12-17 — Feedback round: Totem Animation and Totem Counter merged into **Better Totem** with Auto Totem. Config migration: settings are copied from both old modules, the module is on if either was on, and each part's toggle keeps whether that old module was on (if only one was on, the other part starts off). Also Short Sword, the split-stack pickup fix, the yellow saturation overlay, item tumble, Safe Walk modes, Sign Copy without the editor, the Sound Blocker list and the Auto Elytra second-jump fix.
+- These changes were tested in game with a temporary script: config migration, sound matching, the split pickup and vanilla's gather double-click, Auto Totem moving a totem at 4.5 hearts, Auto Elytra (no swap on the first jump, swap and glide on the second), Safe Walk Sneak stopping at the edge, Sign Copy (template, last sign, editor when there is nothing to write), item spin settling at 180° (flat) and 90° steps (blocks), plus screenshots of the food bar and the short sword. *Not tested yet:* the sound picker screen by hand, Safe Walk on stairs and slabs, Sign Copy on hanging signs and in multiplayer.
