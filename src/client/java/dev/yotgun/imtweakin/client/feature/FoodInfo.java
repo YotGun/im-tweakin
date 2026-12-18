@@ -18,11 +18,6 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * #37: saturation and a preview of what eating the held food gives back, drawn on top of the vanilla food bar.
- *
- * <p>The food preview uses the vanilla food sprites from the GUI atlas, so resource packs that change the food
- * icons change it too. Saturation is a yellow overlay on the food icons (a white copy of the vanilla drumstick,
- * tinted): steady for the saturation you have, pulsing like the food preview for what the held food would add.
- * The positions come from the vanilla bar itself, including the shaking it does when you are starving.
  */
 public final class FoodInfo {
 	private static final Identifier FULL = Identifier.withDefaultNamespace("hud/food_full");
@@ -62,58 +57,70 @@ public final class FoodInfo {
 		FoodData data = player.getFoodData();
 		int level = data.getFoodLevel();
 		float saturation = data.getSaturationLevel();
-		@Nullable FoodProperties food = heldFood(player);
+		@Nullable FoodProperties held = Modules.FOOD_INFO_PREVIEW.get() ? edibleHeldFood(player) : null;
 		int newLevel = level;
 		float newSaturation = saturation;
-		if (food != null) {
-			newLevel = Math.clamp(level + food.nutrition(), 0, 20);
-			newSaturation = Math.clamp(saturation + food.saturation(), 0.0F, newLevel);
+		if (held != null) {
+			newLevel = Math.clamp(level + held.nutrition(), 0, 20);
+			newSaturation = Math.clamp(saturation + held.saturation(), 0.0F, newLevel);
 		}
-
-		// Only previews what eating would do right now, so nothing shows while you're too full to eat.
-		@Nullable FoodProperties held = Modules.FOOD_INFO_PREVIEW.get() && food != null && player.canEat(food.canAlwaysEat()) ? food : null;
 
 		// Fades in and out once a second, like AppleSkin and the vanilla low-health blink.
 		float pulse = 0.25F + 0.55F * (Mth.sin(Util.getMillis() / 1000.0F * Mth.PI * 2.0F) * 0.5F + 0.5F);
 		int pulseAlpha = Math.round(pulse * 255.0F) << 24;
 
 		if (held != null && newLevel > level) {
-			drawUnits(graphics, level, newLevel, pulseAlpha | 0xFFFFFF, hunger ? FULL_HUNGER : FULL, hunger ? HALF_HUNGER : HALF);
+			drawUnits(graphics, level, newLevel, pulseAlpha | 0xFFFFFF, hunger ? FULL_HUNGER : FULL, hunger ? HALF_HUNGER : HALF, false);
 		}
 
 		if (Modules.FOOD_INFO_SATURATION.get()) {
-			drawUnits(graphics, 0, Mth.ceil(saturation), SATURATION_ALPHA << 24 | SATURATION_TINT, SATURATION_FULL, SATURATION_HALF);
-			if (held != null && newSaturation > saturation) {
-				drawUnits(graphics, Mth.ceil(saturation), Mth.ceil(newSaturation), pulseAlpha | SATURATION_TINT, SATURATION_FULL, SATURATION_HALF);
+			int curSatUnits = Mth.floor(saturation + 0.001F);
+			int newSatUnits = Mth.ceil(newSaturation - 0.001F);
+			if (curSatUnits == 0 && saturation > 0.05F) {
+				curSatUnits = 1;
+			}
+			drawUnits(graphics, 0, curSatUnits, SATURATION_ALPHA << 24 | SATURATION_TINT, SATURATION_FULL, SATURATION_HALF, false);
+			if (held != null && newSaturation > saturation + 0.01F) {
+				int previewTo = Math.min(20, Math.max(newSatUnits, curSatUnits + 1));
+				drawUnits(graphics, curSatUnits, previewTo, pulseAlpha | SATURATION_TINT, SATURATION_FULL, SATURATION_HALF, true);
 			}
 		}
 	}
 
-	/** Draws food units {@code from} (inclusive) to {@code to} (exclusive), two units per icon, right to left. */
+	/**
+	 * Draws food units {@code from} (inclusive) to {@code to} (exclusive), two units per icon, right to left.
+	 * When {@code clipSecondHalf} is true and starting on an odd unit, clips to the left half of that icon so
+	 * semi-transparent overlays don't double-blend over the already-drawn right half.
+	 */
 	private static void drawUnits(final GuiGraphicsExtractor graphics, final int from, final int to, final int color,
-		final Identifier fullSprite, final Identifier halfSprite) {
+		final Identifier fullSprite, final Identifier halfSprite, final boolean clipSecondHalf) {
 		for (int i = from / 2; i < 10 && i * 2 < to; i++) {
 			int x = xRight - i * 8 - 9;
 			int y = ICON_Y[i];
-			// The icon is full if both its units are in range; a half icon if only the first one is.
 			boolean full = i * 2 + 1 < to && i * 2 >= from;
 			boolean secondHalfOnly = i * 2 < from;
 			if (full) {
 				graphics.blitSprite(GuiPipeline.TEXTURED, fullSprite, x, y, 9, 9, color);
 			} else if (secondHalfOnly) {
-				// From the middle of an icon: vanilla already drew the half, so add the full icon over it.
-				graphics.blitSprite(GuiPipeline.TEXTURED, fullSprite, x, y, 9, 9, color);
+				if (clipSecondHalf) {
+					graphics.enableScissor(x, y, x + 5, y + 9);
+					graphics.blitSprite(GuiPipeline.TEXTURED, fullSprite, x, y, 9, 9, color);
+					graphics.disableScissor();
+				} else {
+					graphics.blitSprite(GuiPipeline.TEXTURED, fullSprite, x, y, 9, 9, color);
+				}
 			} else {
 				graphics.blitSprite(GuiPipeline.TEXTURED, halfSprite, x, y, 9, 9, color);
 			}
 		}
 	}
 
-	private static @Nullable FoodProperties heldFood(final Player player) {
+	/** Checks both hands and falls back to offhand food if the mainhand food cannot currently be eaten. */
+	private static @Nullable FoodProperties edibleHeldFood(final Player player) {
 		for (InteractionHand hand : InteractionHand.values()) {
 			ItemStack stack = player.getItemInHand(hand);
 			FoodProperties food = stack.get(DataComponents.FOOD);
-			if (food != null) {
+			if (food != null && player.canEat(food.canAlwaysEat())) {
 				return food;
 			}
 		}

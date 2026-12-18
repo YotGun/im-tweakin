@@ -3,6 +3,7 @@ package dev.yotgun.imtweakin.client.gui.menu;
 import dev.yotgun.imtweakin.client.config.BoolSetting;
 import dev.yotgun.imtweakin.client.config.ChoiceSetting;
 import dev.yotgun.imtweakin.client.config.ColorSetting;
+import dev.yotgun.imtweakin.client.config.ConfigManager;
 import dev.yotgun.imtweakin.client.config.Setting;
 import dev.yotgun.imtweakin.client.config.SliderSetting;
 import dev.yotgun.imtweakin.client.config.TextSetting;
@@ -64,6 +65,21 @@ final class Controls {
 				@Override
 				public Component valueTextAt(final double position) {
 					return slider.valueTextAt(position);
+				}
+
+				@Override
+				public boolean supportsText() {
+					return true;
+				}
+
+				@Override
+				public boolean parseText(final String typed) {
+					return slider.parseAndSet(typed);
+				}
+
+				@Override
+				public void released() {
+					ConfigManager.save();
 				}
 			}, width);
 		}

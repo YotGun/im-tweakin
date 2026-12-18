@@ -20,12 +20,19 @@ abstract class FogRendererMixin {
 		final Camera camera, final int renderDistanceInChunks, final DeltaTracker deltaTracker, final float darkenWorldAmount, final ClientLevel level,
 		final boolean shouldCreateBossFog, final CallbackInfoReturnable<FogData> cir
 	) {
+		FogData fog = cir.getReturnValue();
+		// Also clear powder snow fog when No Render hides the powder snow overlay.
+		if (camera.getFogType() == FogType.POWDER_SNOW && dev.yotgun.imtweakin.client.config.Modules.NO_RENDER.enabled()
+			&& dev.yotgun.imtweakin.client.config.Modules.POWDER_SNOW_OPACITY.get() <= 0.0) {
+			EffectVisuals.thin(fog, 0.0F, renderDistanceInChunks * 16.0F);
+			return;
+		}
+
 		float strength = EffectVisuals.skyFog();
 		if (strength >= 1.0F || camera.getFogType() != FogType.NONE) {
 			return;
 		}
 
-		FogData fog = cir.getReturnValue();
 		if (strength <= 0.0F) {
 			fog.renderDistanceStart = 1.0E9F;
 			fog.renderDistanceEnd = 1.0E9F;

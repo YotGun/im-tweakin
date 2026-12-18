@@ -3,13 +3,18 @@ package dev.yotgun.imtweakin.client.mixin;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.yotgun.imtweakin.client.config.Modules;
+import dev.yotgun.imtweakin.client.feature.survival.ChatHeads;
 import dev.yotgun.imtweakin.client.feature.survival.ChatLines;
 import dev.yotgun.imtweakin.client.feature.survival.ChatTweaks;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -22,9 +27,24 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Chat tweaks (#73): longer history, timestamps, stacked repeats, and finding the message under the mouse. */
+/** Chat tweaks (#73): longer history (with scaled wrapped-line cap), timestamps, non-consecutive repeat stacking, and click lookup. */
 @Mixin(ChatComponent.class)
 abstract class ChatComponentMixin implements ChatLines {
+	@Unique
+	private static final int STACK_WINDOW = 10;
+
+	@Unique
+	private static final class RecentEntry {
+		final String rawText;
+		@Nullable GuiMessage message;
+		int count;
+
+		RecentEntry(final String rawText, final int count) {
+			this.rawText = rawText;
+			this.count = count;
+		}
+	}
+
 	@Shadow
 	@Final
 	private Minecraft minecraft;
@@ -41,13 +61,10 @@ abstract class ChatComponentMixin implements ChatLines {
 	private int chatScrollbarPos;
 
 	@Unique
-	private @Nullable String imtweakin$lastText;
+	private final List<RecentEntry> imtweakin$recent = new ArrayList<>();
 
 	@Unique
-	private @Nullable GuiMessage imtweakin$lastMessage;
-
-	@Unique
-	private int imtweakin$repeats;
+	private @Nullable RecentEntry imtweakin$pendingEntry;
 
 	@Shadow
 	private double getScale() {
@@ -62,32 +79,51 @@ abstract class ChatComponentMixin implements ChatLines {
 	@Shadow
 	public abstract int getLinesPerPage();
 
-	@ModifyConstant(method = {"addMessageToDisplayQueue", "addMessageToQueue"}, constant = @Constant(intValue = 100))
+	@ModifyConstant(method = "addMessageToQueue", constant = @Constant(intValue = 100))
 	private int imtweakin$history(final int vanilla) {
 		return ChatTweaks.history(vanilla);
+	}
+
+	/** Wrapped messages span multiple lines, so trimmedMessages gets 4x the message cap. */
+	@ModifyConstant(method = "addMessageToDisplayQueue", constant = @Constant(intValue = 100))
+	private int imtweakin$displayHistory(final int vanilla) {
+		int cap = ChatTweaks.history(vanilla);
+		return cap == vanilla ? vanilla : cap * 4;
 	}
 
 	@ModifyVariable(method = "addMessage", at = @At("HEAD"), argsOnly = true)
 	private Component imtweakin$decorate(final Component contents) {
 		String text = contents.getString();
-		GuiMessage last = this.imtweakin$lastMessage;
-		if (ChatTweaks.stackRepeats() && text.equals(this.imtweakin$lastText) && last != null
-			&& !this.allMessages.isEmpty() && this.allMessages.getFirst() == last) {
-			// The same message again: take the old one away and show it once more with a count.
-			this.imtweakin$repeats++;
-			this.allMessages.removeFirst();
-			this.trimmedMessages.removeIf(line -> line.parent() == last);
-		} else {
-			this.imtweakin$repeats = 1;
+		int count = 1;
+		if (ChatTweaks.stackRepeats()) {
+			for (int i = this.imtweakin$recent.size() - 1; i >= 0; i--) {
+				RecentEntry entry = this.imtweakin$recent.get(i);
+				if (text.equals(entry.rawText) && entry.message != null && this.allMessages.contains(entry.message)) {
+					GuiMessage old = entry.message;
+					count = entry.count + 1;
+					this.allMessages.remove(old);
+					this.trimmedMessages.removeIf(line -> line.parent() == old);
+					this.imtweakin$recent.remove(i);
+					break;
+				}
+			}
 		}
 
-		this.imtweakin$lastText = text;
-		return ChatTweaks.decorate(contents, this.imtweakin$repeats);
+		RecentEntry next = new RecentEntry(text, count);
+		this.imtweakin$recent.add(next);
+		if (this.imtweakin$recent.size() > STACK_WINDOW) {
+			this.imtweakin$recent.removeFirst();
+		}
+		this.imtweakin$pendingEntry = next;
+		return ChatTweaks.decorate(contents, count);
 	}
 
 	@Inject(method = "addMessageToQueue", at = @At("HEAD"))
 	private void imtweakin$rememberLast(final GuiMessage message, final CallbackInfo ci) {
-		this.imtweakin$lastMessage = message;
+		if (this.imtweakin$pendingEntry != null) {
+			this.imtweakin$pendingEntry.message = message;
+			this.imtweakin$pendingEntry = null;
+		}
 	}
 
 	/** Same layout maths as {@code ChatComponent.extractRenderState} with the chat open. */
@@ -112,6 +148,35 @@ abstract class ChatComponentMixin implements ChatLines {
 		}
 
 		return this.trimmedMessages.get(lineIndex + this.chatScrollbarPos).parent();
+	}
+
+	/** Better Chat → Player Heads: wrap messages with a face a little narrower, and note their first line. */
+	@WrapOperation(
+		method = "addMessageToDisplayQueue",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/chat/GuiMessage;splitLines(Lnet/minecraft/client/gui/Font;I)Ljava/util/List;")
+	)
+	private List<FormattedCharSequence> imtweakin$headWrap(final GuiMessage message, final Font font, final int maxWidth, final Operation<List<FormattedCharSequence>> original) {
+		List<FormattedCharSequence> lines = original.call(message, font, ChatHeads.wrapWidth(message, maxWidth));
+		ChatHeads.wrapped(message, lines);
+		return lines;
+	}
+
+	@Inject(
+		method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;ILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V",
+		at = @At("HEAD")
+	)
+	private void imtweakin$headsDrawStart(final GuiGraphicsExtractor graphics, final Font font, final int ticks, final ChatComponent.DisplayMode mode,
+		final boolean cursor, final CallbackInfo ci) {
+		ChatHeads.beginDraw(graphics);
+	}
+
+	@Inject(
+		method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;ILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V",
+		at = @At("RETURN")
+	)
+	private void imtweakin$headsDrawEnd(final GuiGraphicsExtractor graphics, final Font font, final int ticks, final ChatComponent.DisplayMode mode,
+		final boolean cursor, final CallbackInfo ci) {
+		ChatHeads.endDraw();
 	}
 
 	/** Better Chat: the chat background in the chosen colour; vanilla's background opacity still applies. */

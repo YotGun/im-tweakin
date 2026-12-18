@@ -62,6 +62,11 @@ public final class ItemBars {
 	private static int hsvLerp(final float delta, final int from, final int to) {
 		float[] a = hsv(from);
 		float[] b = hsv(to);
+		// Achromatic endpoints (white, grey, black) have an undefined hue; lerp in RGB so they never flash through red.
+		if (a[1] < 0.05F || b[1] < 0.05F || a[2] < 0.05F || b[2] < 0.05F) {
+			return net.minecraft.util.ARGB.srgbLerp(delta, from, to) & 0xFFFFFF;
+		}
+
 		// Go round the colour wheel the short way, so red to purple passes through magenta, not green.
 		float hueTo = b[0];
 		if (hueTo - a[0] > 0.5F) {

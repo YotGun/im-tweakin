@@ -1,13 +1,22 @@
 package dev.yotgun.imtweakin.client.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.yotgun.imtweakin.client.config.Modules;
 import dev.yotgun.imtweakin.client.feature.CameraControl;
 import dev.yotgun.imtweakin.client.feature.VillagerRefresh;
+import dev.yotgun.imtweakin.client.feature.inventory.ClickPacer;
+import dev.yotgun.imtweakin.client.feature.inventory.SlotLocks;
+import dev.yotgun.imtweakin.client.feature.world.RuntimePack;
+import java.util.List;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.server.packs.PackResources;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.HitResult;
@@ -33,6 +42,9 @@ abstract class MinecraftMixin {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;raycastHitResult(FLnet/minecraft/world/entity/Entity;)Lnet/minecraft/world/phys/HitResult;")
 	)
 	private HitResult imtweakin$thirdPersonAim(final LocalPlayer player, final float partialTicks, final Entity cameraEntity, final Operation<HitResult> original) {
+		if (ClickPacer.isServerCompat()) {
+			return original.call(player, partialTicks, cameraEntity);
+		}
 		Vec3 target = cameraEntity == player ? CameraControl.thirdPersonAimTarget((Minecraft) (Object) this, partialTicks) : null;
 		if (target == null) {
 			return original.call(player, partialTicks, cameraEntity);
@@ -90,5 +102,26 @@ abstract class MinecraftMixin {
 		}
 
 		return next;
+	}
+
+	@WrapOperation(method = "handleKeybinds", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;send(Lnet/minecraft/network/protocol/Packet;)V"))
+	private void imtweakin$blockLockedOffhandSwap(final ClientPacketListener connection, final Packet<?> packet, final Operation<Void> original) {
+		if (packet instanceof ServerboundPlayerActionPacket action
+			&& action.getAction() == ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND) {
+			if (SlotLocks.blocksOffhandSwap(((Minecraft) (Object) this).player)) {
+				return;
+			}
+			dev.yotgun.imtweakin.client.feature.misc.Automation.onManualDropOrSwap();
+		}
+		original.call(connection, packet);
+	}
+
+	/** Dark Mode, Glowing Ores and Connected Textures: slot the in-memory pack into every client resource reload. */
+	@ModifyExpressionValue(
+		method = {"<init>", "reloadResourcePacks(ZLnet/minecraft/client/GameLoadCookie;)Ljava/util/concurrent/CompletableFuture;"},
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/server/packs/repository/PackRepository;openAllSelected()Ljava/util/List;")
+	)
+	private List<PackResources> imtweakin$runtimePack(final List<PackResources> packs) {
+		return RuntimePack.install(packs);
 	}
 }

@@ -1,10 +1,9 @@
 package dev.yotgun.imtweakin.client.feature;
 
-import dev.yotgun.imtweakin.client.feature.misc.Breadcrumbs;
-import dev.yotgun.imtweakin.client.feature.misc.Trajectories;
-
 import dev.yotgun.imtweakin.client.config.Choices.LightOverlayMode;
 import dev.yotgun.imtweakin.client.config.Modules;
+import dev.yotgun.imtweakin.client.feature.misc.Breadcrumbs;
+import dev.yotgun.imtweakin.client.feature.misc.Trajectories;
 import dev.yotgun.imtweakin.client.feature.survival.SurvivalOverlays;
 import dev.yotgun.imtweakin.client.feature.survival.Waypoints;
 import java.util.ArrayList;
@@ -36,7 +35,7 @@ import org.jspecify.annotations.Nullable;
  * the Light Overlay (#38) and the Seed Map's slime chunk outline (#39).
  *
  * <p>Gizmos go through vanilla's own render pipeline, so this works with Sodium and other renderers.
- * The light overlay is only rescanned every half second, not every frame.
+ * Light marks pre-allocate their Vec3 endpoints during the periodic scan so per-frame rendering allocates nothing.
  */
 public final class WorldOverlays {
 	private static final int RED = 0xFFFF3030;
@@ -48,6 +47,9 @@ public final class WorldOverlays {
 	private static final int MAX_NUMBERS = 1200;
 	private static final int RESCAN_TICKS = 10;
 	private static final long SLIME_SALT = 987234911L;
+	private static final String[] LIGHT_LABELS = {
+		"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"
+	};
 
 	private static final List<Mark> MARKS = new ArrayList<>();
 	private static int ticksUntilScan;
@@ -145,29 +147,53 @@ public final class WorldOverlays {
 	private static void scanLight(final ClientLevel level, final BlockPos center) {
 		MARKS.clear();
 		boolean all = Modules.LIGHT_OVERLAY_MODE.is(LightOverlayMode.ALL_BLOCKS);
+		boolean nether = level.dimension() == Level.NETHER;
 		int range = Modules.LIGHT_OVERLAY_RANGE.getInt();
-		int vertical = Math.min(range / 2 + 2, 12);
+		int vertical = Math.min(range / 2 + 2, 10);
 		BlockPos.MutableBlockPos floor = new BlockPos.MutableBlockPos();
 		BlockPos.MutableBlockPos space = new BlockPos.MutableBlockPos();
+		BlockPos.MutableBlockPos head = new BlockPos.MutableBlockPos();
 		int limit = all ? MAX_NUMBERS : MAX_MARKS;
+		int minY = level.getMinY();
+		int maxY = level.getMaxY() - 2;
+		int checkedBlocks = 0;
+		// Cap total scanned positions per tick so max range never causes a frame spike.
+		int scanBudget = 32_000;
+
 		// Nearest rings first, so the cap cuts off the far edge rather than one side.
-		for (int r = 0; r <= range && MARKS.size() < limit; r++) {
-			for (int dx = -r; dx <= r; dx++) {
-				for (int dz = -r; dz <= r; dz++) {
+		for (int r = 0; r <= range && MARKS.size() < limit && checkedBlocks < scanBudget; r++) {
+			for (int dx = -r; dx <= r && checkedBlocks < scanBudget; dx++) {
+				for (int dz = -r; dz <= r && checkedBlocks < scanBudget; dz++) {
 					if (Math.max(Math.abs(dx), Math.abs(dz)) != r || dx * dx + dz * dz > range * range) {
 						continue;
 					}
 
-					for (int dy = -vertical; dy <= vertical; dy++) {
-						floor.set(center.getX() + dx, center.getY() + dy, center.getZ() + dz);
-						space.set(floor.getX(), floor.getY() + 1, floor.getZ());
-						if (!level.isLoaded(space)) {
+					int x = center.getX() + dx;
+					int z = center.getZ() + dz;
+					if (!level.getChunkSource().hasChunk(x >> 4, z >> 4)) {
+						continue;
+					}
+
+					int yStart = Math.max(minY, center.getY() - vertical);
+					int yEnd = Math.min(maxY, center.getY() + vertical);
+					for (int y = yStart; y <= yEnd; y++) {
+						checkedBlocks++;
+						floor.set(x, y, z);
+						BlockState below = level.getBlockState(floor);
+						if (below.isAir()) {
 							continue;
 						}
 
-						BlockState below = level.getBlockState(floor);
+						space.set(x, y + 1, z);
 						BlockState above = level.getBlockState(space);
 						if (!NaturalSpawner.isValidEmptySpawnBlock(level, space, above, above.getFluidState(), EntityTypes.ZOMBIE)) {
+							continue;
+						}
+
+						// Check 2-block headroom so 1-block gaps aren't marked spawnable for standard hostile mobs.
+						head.set(x, y + 2, z);
+						BlockState aboveHead = level.getBlockState(head);
+						if (!all && !NaturalSpawner.isValidEmptySpawnBlock(level, head, aboveHead, aboveHead.getFluidState(), EntityTypes.ZOMBIE)) {
 							continue;
 						}
 
@@ -178,14 +204,31 @@ public final class WorldOverlays {
 
 						int block = level.getBrightness(LightLayer.BLOCK, space);
 						int sky = level.getBrightness(LightLayer.SKY, space);
-						if (!all && block > 0) {
-							continue;
+						int color;
+						if (nether) {
+							// Nether: Piglins/Zombified Piglins/Wither Skeletons spawn <= 7, Blazes/Magma Cubes <= 11.
+							if (!all && block > 11) {
+								continue;
+							}
+							color = !spawnFloor || block > 11 ? GREEN : block <= 7 ? RED : YELLOW;
+						} else {
+							if (!all && block > 0) {
+								continue;
+							}
+							color = block > 0 || !spawnFloor ? GREEN : sky > 0 ? YELLOW : RED;
 						}
 
 						VoxelShape shape = above.getCollisionShape(level, space);
-						double top = floor.getY() + 1.0 + (shape.isEmpty() ? 0.0 : shape.max(Direction.Axis.Y));
-						int color = block > 0 || !spawnFloor ? GREEN : sky > 0 ? YELLOW : RED;
-						MARKS.add(new Mark(floor.getX(), top, floor.getZ(), color, block));
+						double top = y + 1.01 + (shape.isEmpty() ? 0.0 : shape.max(Direction.Axis.Y));
+						MARKS.add(new Mark(
+							new Vec3(x + 0.5, top + 0.15, z + 0.5),
+							new Vec3(x + 0.2, top, z + 0.2),
+							new Vec3(x + 0.8, top, z + 0.8),
+							new Vec3(x + 0.8, top, z + 0.2),
+							new Vec3(x + 0.2, top, z + 0.8),
+							color,
+							Math.clamp(block, 0, 15)
+						));
 						if (MARKS.size() >= limit) {
 							return;
 						}
@@ -198,18 +241,17 @@ public final class WorldOverlays {
 	private static void emitLight() {
 		boolean all = Modules.LIGHT_OVERLAY_MODE.is(LightOverlayMode.ALL_BLOCKS);
 		for (Mark mark : MARKS) {
-			double y = mark.y() + 0.01;
 			if (all) {
-				Gizmos.billboardText(Integer.toString(mark.light()), new Vec3(mark.x() + 0.5, y + 0.15, mark.z() + 0.5),
+				Gizmos.billboardText(LIGHT_LABELS[mark.light()], mark.center(),
 					TextGizmo.Style.forColorAndCentered(mark.color()).withScale(0.25F));
 			} else {
-				Gizmos.line(new Vec3(mark.x() + 0.2, y, mark.z() + 0.2), new Vec3(mark.x() + 0.8, y, mark.z() + 0.8), mark.color(), 2.0F);
-				Gizmos.line(new Vec3(mark.x() + 0.8, y, mark.z() + 0.2), new Vec3(mark.x() + 0.2, y, mark.z() + 0.8), mark.color(), 2.0F);
+				Gizmos.line(mark.a1(), mark.a2(), mark.color(), 2.0F);
+				Gizmos.line(mark.b1(), mark.b2(), mark.color(), 2.0F);
 			}
 		}
 	}
 
-	/** A block whose top is at {@code y}; {@code y} is already the height of whatever thin block (carpet, snow) sits on it. */
-	private record Mark(int x, double y, int z, int color, int light) {
+	/** Pre-computed gizmo vertices so per-frame rendering allocates zero Vec3 objects. */
+	private record Mark(Vec3 center, Vec3 a1, Vec3 a2, Vec3 b1, Vec3 b2, int color, int light) {
 	}
 }

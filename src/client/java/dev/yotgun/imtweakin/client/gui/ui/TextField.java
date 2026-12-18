@@ -24,6 +24,8 @@ public final class TextField extends EditBox {
 	private int fieldH = HEIGHT;
 	private @Nullable Glyph glyph;
 	private @Nullable ScreenRectangle clip;
+	private final Anim hoverAnim = new Anim(18.0F, 0.0F);
+	private final Anim focusAnim = new Anim(18.0F, 0.0F);
 
 	public TextField(final Component name, final int maxLength) {
 		super(Minecraft.getInstance().font, 0, 0, 0, 9, name);
@@ -98,14 +100,18 @@ public final class TextField extends EditBox {
 		}
 
 		boolean typing = this.isFocused();
-		int background = this.isHovered() && !typing ? Theme.mix(Theme.FIELD, Theme.SURFACE, 0.5F) : Theme.FIELD;
+		this.hoverAnim.target(this.isHovered() && !typing);
+		this.focusAnim.target(typing);
+		float h = this.hoverAnim.get();
+		float f = this.focusAnim.get();
+		int background = Theme.mix(Theme.FIELD, Theme.SURFACE, 0.5F * h);
 		Draw.round(graphics, this.fieldX, this.fieldY, this.fieldW, this.fieldH, background, 2);
-		if (typing) {
-			Draw.outline(graphics, this.fieldX, this.fieldY, this.fieldW, this.fieldH, Theme.fade(Theme.accent(), 0.7F), 2);
+		if (f > 0.01F) {
+			Draw.outline(graphics, this.fieldX, this.fieldY, this.fieldW, this.fieldH, Theme.fade(Theme.accent(), 0.75F * f), 2);
 		}
 
 		if (this.glyph != null) {
-			int color = typing ? Theme.TEXT : Theme.TEXT_MUTED;
+			int color = Theme.mix(Theme.TEXT_MUTED, Theme.TEXT, Math.max(f, h * 0.5F));
 			this.glyph.draw(graphics, this.fieldX + PAD, this.fieldY + (this.fieldH - this.glyph.height()) / 2, color);
 		}
 

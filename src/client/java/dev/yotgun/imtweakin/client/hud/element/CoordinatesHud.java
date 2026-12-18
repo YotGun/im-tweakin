@@ -23,6 +23,11 @@ public final class CoordinatesHud extends HudModule {
 	}
 
 	@Override
+	protected boolean stabilizeWidth() {
+		return true;
+	}
+
+	@Override
 	protected boolean prepare(final boolean preview) {
 		this.lines.clear();
 		Entity camera = this.minecraft.getCameraEntity();
@@ -59,7 +64,7 @@ public final class CoordinatesHud extends HudModule {
 
 			if (Modules.COORDINATES_BIOME.get() && !reduced) {
 				level.getBiome(camera.blockPosition()).unwrapKey().ifPresent(key ->
-					this.add(Component.translatable(biomeKey(key))));
+					this.add(value(Component.translatable(biomeKey(key)))));
 			}
 
 			if (Modules.COORDINATES_NETHER.get() && !reduced) {

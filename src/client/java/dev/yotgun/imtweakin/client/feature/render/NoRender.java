@@ -29,6 +29,10 @@ public final class NoRender {
 				&& entity != Minecraft.getInstance().getCameraEntity();
 	}
 
+	public static boolean hidesSignText() {
+		return Modules.NO_RENDER.enabled() && Modules.NO_RENDER_SIGN_TEXT.get();
+	}
+
 	public static boolean hides(final BlockEntity blockEntity) {
 		if (!Modules.NO_RENDER.enabled()) {
 			return false;
@@ -37,7 +41,6 @@ public final class NoRender {
 		BlockEntityType<?> type = blockEntity.getType();
 		return type == BlockEntityTypes.BEACON && Modules.NO_RENDER_BEACON_BEAMS.get()
 			|| type == BlockEntityTypes.ENCHANTING_TABLE && Modules.NO_RENDER_ENCHANTING_BOOK.get()
-			|| (type == BlockEntityTypes.SIGN || type == BlockEntityTypes.HANGING_SIGN) && Modules.NO_RENDER_SIGN_TEXT.get()
 			|| (type == BlockEntityTypes.MOB_SPAWNER || type == BlockEntityTypes.TRIAL_SPAWNER) && Modules.NO_RENDER_SPAWNER_MOB.get();
 	}
 }

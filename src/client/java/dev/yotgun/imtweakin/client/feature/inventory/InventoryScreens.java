@@ -49,6 +49,10 @@ public final class InventoryScreens {
 			if (!(screen instanceof CreativeModeInventoryScreen)) {
 				addSortButtons(minecraft, container);
 				ContainerSearch.add(container, minecraft);
+				dev.yotgun.imtweakin.client.feature.inventory.recipes.RecipeLookup.add(container, minecraft);
+				if (EnderChestCache.isEnderChest(container)) {
+					EnderChestCache.opened();
+				}
 			}
 
 			ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) -> !(Slots.supported(s) && keyPressed(minecraft, container, event)));
@@ -60,12 +64,17 @@ public final class InventoryScreens {
 				}
 
 				ContainerSearch.closed();
+				dev.yotgun.imtweakin.client.feature.inventory.recipes.RecipeLookup.closed();
 				BUTTONS.clear();
 			});
 		});
 	}
 
 	private static boolean keyPressed(final Minecraft minecraft, final AbstractContainerScreen<?> screen, final KeyEvent event) {
+		if (event.hasControlDown() && event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_F && ContainerSearch.focus()) {
+			return true;
+		}
+
 		if (screen.isInputCaptured()) {
 			return false; // typing in the search box
 		}
@@ -82,13 +91,18 @@ public final class InventoryScreens {
 
 		if (Modules.ITEM_LOCK.enabled() && lockKey.matches(event)) {
 			Slot slot = Slots.hovered(screen);
-			if (slot != null && Slots.isPlayerSlot(slot)) {
+			if (slot != null) {
 				SlotLocks.toggle(minecraft, slot);
 				return true;
 			}
 		}
 
 		return false;
+	}
+
+	/** Whether the open screen has sort buttons beside it (things placed to the right leave room for them). */
+	public static boolean sortButtonsShown() {
+		return !BUTTONS.isEmpty();
 	}
 
 	/** One button beside the container and one beside the player's inventory, lined up with their top row. */
@@ -135,6 +149,7 @@ public final class InventoryScreens {
 		}
 
 		ContainerSearch.position(access);
+		dev.yotgun.imtweakin.client.feature.inventory.recipes.RecipeLookup.position(screen);
 	}
 
 	private record SortButton(SpriteIconButton button, int y) {

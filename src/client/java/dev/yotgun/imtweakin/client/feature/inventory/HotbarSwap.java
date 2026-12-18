@@ -6,12 +6,12 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * #60 Hotbar swap: a key swaps the hotbar with a row of the inventory, while playing or with any container open.
  * "Cycle" moves every row down by one (the bottom row becomes the hotbar and the hotbar becomes the top row), so
- * pressing it four times gets back to the start. Uses the same swap clicks as the number keys in the inventory,
- * so it works in multiplayer.
+ * pressing it four times gets back to the start. Skips empty-to-empty swaps and paces clicks in Server Compatibility mode.
  */
 public final class HotbarSwap {
 	/** Inventory index of the first slot of each inventory row (top to bottom). */
@@ -24,6 +24,10 @@ public final class HotbarSwap {
 	public static void swap(final Minecraft minecraft) {
 		LocalPlayer player = minecraft.player;
 		if (!Modules.HOTBAR_SWAP.enabled() || player == null || minecraft.gui.screen() != null) {
+			return;
+		}
+
+		if (ClickPacer.isServerCompat() && !ClickPacer.canBackgroundInventoryClick(player)) {
 			return;
 		}
 
@@ -60,12 +64,21 @@ public final class HotbarSwap {
 				continue;
 			}
 
-			// Swapping the hotbar slot with the top, then the middle, then the bottom row slot moves each row down one.
+			// Track simulated hotbar emptiness for this column so empty-to-empty swaps are never sent.
+			boolean hotbarEmpty = menuSlot[column] < 0 || menu.getSlot(menuSlot[column]).getItem().isEmpty();
 			for (int row : rows) {
 				int slot = menuSlot[ROW_START[row] + column];
-				if (slot >= 0) {
-					Slots.click(minecraft, menu, slot, column, ContainerInput.SWAP);
+				if (slot < 0) {
+					continue;
 				}
+
+				ItemStack rowStack = menu.getSlot(slot).getItem();
+				if (hotbarEmpty && rowStack.isEmpty()) {
+					continue;
+				}
+
+				hotbarEmpty = rowStack.isEmpty();
+				ClickPacer.click(minecraft, menu, slot, column, ContainerInput.SWAP);
 			}
 		}
 	}

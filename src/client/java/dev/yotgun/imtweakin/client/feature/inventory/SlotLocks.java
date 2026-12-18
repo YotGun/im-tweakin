@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -14,6 +15,7 @@ import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
@@ -22,8 +24,15 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.AbstractCraftingMenu;
+import net.minecraft.world.inventory.BeaconMenu;
+import net.minecraft.world.inventory.CartographyTableMenu;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.EnchantmentMenu;
+import net.minecraft.world.inventory.ItemCombinerMenu;
+import net.minecraft.world.inventory.LoomMenu;
+import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.inventory.StonecutterMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
@@ -65,6 +74,7 @@ public final class SlotLocks {
 	private static ItemStack previousCursor = ItemStack.EMPTY;
 	private static @Nullable Inventory watching;
 	private static @Nullable AbstractContainerMenu watchingMenu;
+	private static @Nullable String watchingWorld;
 	private static long ticks;
 
 	static {
@@ -74,10 +84,16 @@ public final class SlotLocks {
 	private SlotLocks() {
 	}
 
-	/** Which item a lock is on: the item and all its data (name, enchantments, damage), ignoring the count. */
-	private record Print(Item item, int components, boolean stackable) {
+	/** Which item a lock is on: the item and all its data (name, enchantments, etc.), tolerating durability wear. */
+	private record Print(Item item, int components, ItemStack normalized, boolean stackable) {
 		static Print of(final ItemStack stack) {
-			return new Print(stack.getItem(), ItemStack.hashItemAndComponents(stack), stack.isStackable());
+			return new Print(stack.getItem(), ItemStack.hashItemAndComponents(stack), normalize(stack), stack.isStackable());
+		}
+
+		private static ItemStack normalize(final ItemStack stack) {
+			ItemStack copy = stack.copyWithCount(1);
+			copy.remove(DataComponents.DAMAGE);
+			return copy;
 		}
 
 		boolean exactly(final ItemStack stack) {
@@ -85,7 +101,10 @@ public final class SlotLocks {
 		}
 
 		boolean sameItem(final ItemStack stack) {
-			return !stack.isEmpty() && stack.getItem() == this.item;
+			if (stack.isEmpty() || stack.getItem() != this.item) {
+				return false;
+			}
+			return ItemStack.isSameItemSameComponents(this.normalized, normalize(stack));
 		}
 	}
 
@@ -105,8 +124,35 @@ public final class SlotLocks {
 		return Slots.isPlayerSlot(slot) ? isLocked(Slots.inventoryIndex(slot)) : FOREIGN.containsKey(slot);
 	}
 
+	public static boolean blocksMove(final int inventorySlot) {
+		return Modules.ITEM_LOCK_MOVE.get() && isLocked(inventorySlot);
+	}
+
 	public static boolean blocksMove(final @Nullable Slot slot) {
 		return Modules.ITEM_LOCK_MOVE.get() && isLocked(slot);
+	}
+
+	/** Swapping mainhand and offhand with F in the world. */
+	public static boolean blocksOffhandSwap(final @Nullable LocalPlayer player) {
+		if (player == null || !Modules.ITEM_LOCK.enabled() || !Modules.ITEM_LOCK_MOVE.get()) {
+			return false;
+		}
+
+		sync(player);
+		return isLocked(player.getInventory().getSelectedSlot()) || isLocked(OFFHAND);
+	}
+
+	public static void clearSession() {
+		watching = null;
+		watchingMenu = null;
+		watchingWorld = null;
+		carried = null;
+		previousCursor = ItemStack.EMPTY;
+		PRINTS.clear();
+		LOST.clear();
+		FOREIGN.clear();
+		FOREIGN_PREVIOUS.clear();
+		Arrays.fill(PREVIOUS, ItemStack.EMPTY);
 	}
 
 	public static void toggle(final Minecraft minecraft, final Slot slot) {
@@ -163,6 +209,13 @@ public final class SlotLocks {
 		Slot slot = slotId >= 0 && slotId < menu.slots.size() ? menu.getSlot(slotId) : null;
 		boolean carriedLocked = carried != null && carried.sameItem(menu.getCarried());
 		if (Modules.ITEM_LOCK_DROP.get()) {
+			// Creative inventory trash slot: blocks destroying a locked carried item, or shift-clearing the inventory when anything is locked.
+			if (slot != null && slot.getSection() == Slot.Section.DESTROY_ITEM) {
+				if (carriedLocked || (input == ContainerInput.QUICK_MOVE && !DataStore.lockedSlots().isEmpty())) {
+					return true;
+				}
+			}
+
 			// Q over a locked slot, or clicking (or Q-ing) the carried locked item outside the window.
 			if (input == ContainerInput.THROW && (slotId == -999 ? carriedLocked : isLocked(slot))) {
 				return true;
@@ -177,9 +230,22 @@ public final class SlotLocks {
 
 		if (Modules.ITEM_LOCK_MOVE.get()) {
 			switch (input) {
-				case PICKUP, QUICK_MOVE, PICKUP_ALL, QUICK_CRAFT -> {
+				case PICKUP, QUICK_MOVE, QUICK_CRAFT -> {
 					if (isLocked(slot)) {
 						return true;
+					}
+				}
+				case PICKUP_ALL -> {
+					if (isLocked(slot)) {
+						return true;
+					}
+					ItemStack cursor = menu.getCarried();
+					if (!cursor.isEmpty()) {
+						for (Slot candidate : menu.slots) {
+							if (isLocked(candidate) && ItemStack.isSameItemSameComponents(candidate.getItem(), cursor)) {
+								return true;
+							}
+						}
 					}
 				}
 				case SWAP -> {
@@ -221,9 +287,9 @@ public final class SlotLocks {
 			lockedReturning.add(carried != null && carried.sameItem(cursor));
 		}
 
-		if (menu instanceof AbstractCraftingMenu) {
+		if (returnsInputsOnClose(menu)) {
 			for (Slot slot : foreignSlots(menu)) {
-				if (slot.getSection() == Slot.Section.INPUT && slot.hasItem()) {
+				if ((slot.getSection() == Slot.Section.INPUT || slot.getSection() == Slot.Section.SECOND_INPUT) && slot.hasItem()) {
 					returning.add(slot.getItem());
 					lockedReturning.add(FOREIGN.containsKey(slot));
 				}
@@ -269,6 +335,17 @@ public final class SlotLocks {
 		return false;
 	}
 
+	private static boolean returnsInputsOnClose(final AbstractContainerMenu menu) {
+		return menu instanceof AbstractCraftingMenu
+			|| menu instanceof ItemCombinerMenu
+			|| menu instanceof EnchantmentMenu
+			|| menu instanceof LoomMenu
+			|| menu instanceof StonecutterMenu
+			|| menu instanceof CartographyTableMenu
+			|| menu instanceof MerchantMenu
+			|| menu instanceof BeaconMenu;
+	}
+
 	/** After a click was applied: the lock follows the item at once, so it can't be dropped from its new place. */
 	public static void afterClick(final @Nullable Player player) {
 		if (player instanceof LocalPlayer local) {
@@ -288,11 +365,14 @@ public final class SlotLocks {
 	 */
 	private static void sync(final @Nullable LocalPlayer player) {
 		if (player == null || !Modules.ITEM_LOCK.enabled()) {
-			watching = null;
-			watchingMenu = null;
-			carried = null;
-			FOREIGN.clear();
+			clearSession();
 			return;
+		}
+
+		String currentWorld = DataStore.worldKey(Minecraft.getInstance());
+		if (!Objects.equals(watchingWorld, currentWorld)) {
+			clearSession();
+			watchingWorld = currentWorld;
 		}
 
 		Inventory inventory = player.getInventory();
@@ -510,7 +590,7 @@ public final class SlotLocks {
 		previousCursor = cursor.copy();
 		LOST.removeIf(lost -> lost.expires() < ticks);
 		if (saveNeeded) {
-			DataStore.save();
+			DataStore.markDirty();
 		}
 	}
 
@@ -568,7 +648,7 @@ public final class SlotLocks {
 
 	/** Draws the lock icon in the top left corner of every locked slot. */
 	public static void extract(final GuiGraphicsExtractor graphics, final AbstractContainerMenu menu, final int left, final int top) {
-		if (!Modules.ITEM_LOCK.enabled() || DataStore.lockedSlots().isEmpty()) {
+		if (!Modules.ITEM_LOCK.enabled() || (DataStore.lockedSlots().isEmpty() && FOREIGN.isEmpty())) {
 			return;
 		}
 

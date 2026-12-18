@@ -18,7 +18,6 @@ public final class ParticleFilter {
 		AMOUNTS.put(ParticleTypes.ENCHANTED_HIT, Modules.PARTICLES_ENCHANTED_HIT);
 		AMOUNTS.put(ParticleTypes.TOTEM_OF_UNDYING, Modules.PARTICLES_TOTEM);
 		AMOUNTS.put(ParticleTypes.EXPLOSION, Modules.PARTICLES_EXPLOSION);
-		AMOUNTS.put(ParticleTypes.EXPLOSION_EMITTER, Modules.PARTICLES_EXPLOSION);
 		AMOUNTS.put(ParticleTypes.EFFECT, Modules.PARTICLES_POTION);
 		AMOUNTS.put(ParticleTypes.ENTITY_EFFECT, Modules.PARTICLES_POTION);
 		AMOUNTS.put(ParticleTypes.INSTANT_EFFECT, Modules.PARTICLES_POTION);

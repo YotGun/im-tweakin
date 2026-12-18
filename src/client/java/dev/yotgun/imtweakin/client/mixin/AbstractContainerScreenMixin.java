@@ -41,12 +41,12 @@ abstract class AbstractContainerScreenMixin<T extends AbstractContainerMenu> ext
 	@Shadow
 	protected int topPos;
 
-	/** Whether the last click was a shift-click with an empty cursor, i.e. a real "move this stack" click. */
+	/** Whether the last click was made with Shift held, so Shift+Double-Click "move all" still works. */
 	@Unique
-	private boolean imtweakin$lastClickMoved;
+	private boolean imtweakin$lastClickShift;
 
 	@Unique
-	private boolean imtweakin$previousClickMoved;
+	private boolean imtweakin$previousClickShift;
 
 	protected AbstractContainerScreenMixin(final Component title) {
 		super(title);
@@ -54,8 +54,8 @@ abstract class AbstractContainerScreenMixin<T extends AbstractContainerMenu> ext
 
 	@Inject(method = "mouseClicked", at = @At("HEAD"))
 	private void imtweakin$pressed(final MouseButtonEvent event, final boolean doubleClick, final CallbackInfoReturnable<Boolean> cir) {
-		this.imtweakin$previousClickMoved = this.imtweakin$lastClickMoved;
-		this.imtweakin$lastClickMoved = event.hasShiftDown() && this.menu.getCarried().isEmpty();
+		this.imtweakin$previousClickShift = this.imtweakin$lastClickShift;
+		this.imtweakin$lastClickShift = event.hasShiftDown();
 		MouseTweaks.pressed((AbstractContainerScreen<?>) (Object) this, event);
 	}
 
@@ -64,7 +64,8 @@ abstract class AbstractContainerScreenMixin<T extends AbstractContainerMenu> ext
 	 * double-click gathers every stack of that item:
 	 * <ul>
 	 *   <li>Shift: after splitting a stack and placing half of it with a click, a quick shift-click on that half
-	 *       moved both halves. Now the shift version only counts if the first click was a shift-click too.</li>
+	 *       moved both halves. Now the shift version only counts if the first click had Shift held too, keeping
+	 *       vanilla's hold-item Shift+Double-Click "move all stacks" working.</li>
 	 *   <li>Pick up: after placing half of a split stack with a click, quickly clicking it again to pick it back up
 	 *       gathered the whole stack onto the cursor. A real double-click picks a stack up with the first click and
 	 *       gathers with the second, so the cursor is never empty at the second click; now that is required.</li>
@@ -76,7 +77,7 @@ abstract class AbstractContainerScreenMixin<T extends AbstractContainerMenu> ext
 			return;
 		}
 
-		if (event.hasShiftDown() ? !this.imtweakin$previousClickMoved : this.menu.getCarried().isEmpty()) {
+		if (event.hasShiftDown() ? !this.imtweakin$previousClickShift : this.menu.getCarried().isEmpty()) {
 			this.doubleclick = false;
 		}
 	}

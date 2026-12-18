@@ -47,10 +47,20 @@ public final class EffectVisuals {
 			return;
 		}
 
-		float clear = Math.max(renderDistance, fog.environmentalEnd);
-		fog.environmentalStart = Mth.lerp(strength, clear, fog.environmentalStart);
-		fog.environmentalEnd = Mth.lerp(strength, clear, fog.environmentalEnd);
-		fog.skyEnd = Mth.lerp(strength, clear, fog.skyEnd);
-		fog.cloudEnd = Mth.lerp(strength, clear, fog.cloudEnd);
+		if (strength <= 0.0F) {
+			float far = Math.max(renderDistance * 1.5F, fog.environmentalEnd);
+			fog.environmentalStart = far * 0.75F;
+			fog.environmentalEnd = far;
+			fog.skyEnd = far;
+			fog.cloudEnd = far;
+			return;
+		}
+
+		float clearEnd = Math.max(renderDistance * 1.15F, fog.environmentalEnd);
+		float clearStart = clearEnd * 0.65F;
+		fog.environmentalStart = Mth.lerp(strength, clearStart, fog.environmentalStart);
+		fog.environmentalEnd = Mth.lerp(strength, clearEnd, fog.environmentalEnd);
+		fog.skyEnd = Mth.lerp(strength, clearEnd, fog.skyEnd);
+		fog.cloudEnd = Mth.lerp(strength, clearEnd, fog.cloudEnd);
 	}
 }

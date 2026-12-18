@@ -34,6 +34,10 @@ public final class ColorSwatch extends UiWidget {
 		Draw.round(graphics, x, y, this.width, this.height, Theme.mix(Theme.FIELD, Theme.SURFACE, hover * 0.6F), 2);
 		int color = this.setting.get();
 		drawSwatch(graphics, x + 3, y + 3, 14, this.height - 6, color, this.setting.hasAlpha());
+		if (!this.active) {
+			// Greyed out, e.g. while an RGB option picks the colour instead.
+			graphics.fill(x + 3, y + 3, x + 17, y + this.height - 3, Theme.fade(Theme.FIELD, 0.75F));
+		}
 		Component hex = Component.literal(ColorSetting.toHex(color, this.setting.hasAlpha()));
 		Draw.clipped(graphics, this.font, hex, x + 22, y + (this.height - 8) / 2, this.width - 26, this.active ? this.labelColor(hover) : Theme.TEXT_DISABLED);
 	}

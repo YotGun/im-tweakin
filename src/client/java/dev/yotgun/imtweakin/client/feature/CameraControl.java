@@ -2,10 +2,13 @@ package dev.yotgun.imtweakin.client.feature;
 
 import dev.yotgun.imtweakin.client.config.Choices.KeyMode;
 import dev.yotgun.imtweakin.client.config.Modules;
+import java.util.Locale;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.ClipContext;
@@ -37,8 +40,10 @@ public final class CameraControl {
 	private static double zoomLevel = 1.0;
 	private static double zoomOld = 1.0;
 	private static double zoomNow = 1.0;
+	private static double zoomScrollAccum;
 	private static double baseFov;
 	private static double zoomedFov;
+	private static @Nullable ClientLevel lastLevel;
 
 	// Freelook
 	private static boolean freelook;
@@ -52,6 +57,14 @@ public final class CameraControl {
 	private static Vec3 camPosOld = Vec3.ZERO;
 	private static float camYaw;
 	private static float camPitch;
+	/** Flight speed as a multiple of spectator mode's; starts at the setting and is changed by scrolling. */
+	private static double freecamSpeed = 1.0;
+	private static Vec3 camVelocity = Vec3.ZERO;
+	private static boolean camSprinting;
+	/** Spectator mode's flying speed (blocks per tick of push), which a speed of 1x matches. */
+	private static final double SPECTATOR_FLY_SPEED = 0.05;
+	private static final double MIN_FREECAM_SPEED = 0.1;
+	private static final double MAX_FREECAM_SPEED = 5.0;
 
 	private CameraControl() {
 	}
@@ -64,18 +77,29 @@ public final class CameraControl {
 
 	public static void tick(final Minecraft minecraft) {
 		LocalPlayer player = minecraft.player;
-		if (player == null) {
+		ClientLevel level = minecraft.level;
+		if (player == null || level == null) {
 			stopFreelook(minecraft);
-			freecam = false;
+			stopFreecam();
 			zooming = false;
 			zoomOld = zoomNow = 1.0;
+			zoomScrollAccum = 0.0;
+			lastLevel = null;
 			return;
+		}
+
+		// Reset Freecam and Freelook cleanly when switching dimensions (which keeps player non-null).
+		if (level != lastLevel) {
+			lastLevel = level;
+			stopFreecam();
+			stopFreelook(minecraft);
 		}
 
 		// --- Zoom ---
 		boolean wantZoom = Modules.ZOOM.enabled() && zoomKey != null && zoomKey.isDown() && minecraft.gui.screen() == null;
 		if (wantZoom && !zooming) {
 			zoomLevel = Modules.ZOOM_LEVEL.get();
+			zoomScrollAccum = 0.0;
 		}
 
 		zooming = wantZoom;
@@ -99,19 +123,22 @@ public final class CameraControl {
 				}
 
 				if (freecam) {
-					freecam = false;
+					stopFreecam();
 				} else {
 					stopFreelook(minecraft);
 					freecam = true;
 					camPos = camPosOld = player.getEyePosition(1.0F);
 					camYaw = player.getYRot();
 					camPitch = player.getXRot();
+					camVelocity = Vec3.ZERO;
+					camSprinting = false;
+					freecamSpeed = Modules.FREECAM_SPEED.get();
 				}
 			}
 		}
 
 		if (freecam && !Modules.FREECAM.enabled()) {
-			freecam = false;
+			stopFreecam();
 		}
 
 		// --- Freelook ---
@@ -165,18 +192,27 @@ public final class CameraControl {
 		return zooming;
 	}
 
-	/** Scrolling while zoomed: up zooms further in. Returns false if the scroll should go to the hotbar. */
+	/** Scrolling while zoomed: up zooms further in. Accumulates fractional trackpad deltas smoothly. */
 	public static boolean scroll(final double amount) {
 		if (!zooming || !Modules.ZOOM_SCROLL.get() || amount == 0.0) {
 			return false;
 		}
 
-		zoomLevel = Math.clamp(zoomLevel * (amount > 0.0 ? 1.25 : 0.8), MIN_ZOOM, MAX_ZOOM);
+		zoomScrollAccum += amount;
+		if (Math.abs(zoomScrollAccum) >= 1.0) {
+			double steps = Math.signum(zoomScrollAccum) * Math.floor(Math.abs(zoomScrollAccum));
+			zoomScrollAccum -= steps;
+			zoomLevel = Math.clamp(zoomLevel * Math.pow(1.25, steps), MIN_ZOOM, MAX_ZOOM);
+		} else {
+			// Continuous subtle zoom for smooth trackpads while preventing full 1.25x jumps per micro-event.
+			zoomLevel = Math.clamp(zoomLevel * Math.pow(1.25, zoomScrollAccum), MIN_ZOOM, MAX_ZOOM);
+			zoomScrollAccum = 0.0;
+		}
 		return true;
 	}
 
 	public static boolean smoothCamera() {
-		return zooming && Modules.ZOOM_SMOOTH.get();
+		return Modules.ZOOM.enabled() && Modules.ZOOM_SMOOTH.get() && (zooming || zoomNow > 1.01);
 	}
 
 	/** Hide the hand: while zoomed in (if Zoom's Hide Hand is on) and always in freecam, where it would float in front of the camera. */
@@ -282,23 +318,76 @@ public final class CameraControl {
 		return freecam;
 	}
 
-	/** Moves the free camera from the movement keys; called once per tick instead of moving the player. */
+	/** Turns freecam off; the scrolled speed goes back to the module's setting. */
+	private static void stopFreecam() {
+		freecam = false;
+		camVelocity = Vec3.ZERO;
+		camSprinting = false;
+		freecamSpeed = Modules.FREECAM_SPEED.get();
+	}
+
+	/**
+	 * Moves the free camera from the movement keys; called once per tick instead of moving the player. Uses the
+	 * same flight as spectator mode: the keys push the camera level with the ground (not the way it looks), jump
+	 * and sneak push it up and down, sprinting doubles the push, and it slows down when you let go.
+	 */
 	public static void moveFreecam(final Input keys) {
 		camPosOld = camPos;
 		float forward = (keys.forward() ? 1 : 0) - (keys.backward() ? 1 : 0);
 		float strafe = (keys.left() ? 1 : 0) - (keys.right() ? 1 : 0);
-		float up = (keys.jump() ? 1 : 0) - (keys.shift() ? 1 : 0);
-		if (forward == 0 && strafe == 0 && up == 0) {
-			return;
+		int up = (keys.jump() ? 1 : 0) - (keys.shift() ? 1 : 0);
+		// Like the player: sprinting starts with the sprint key while moving forward and lasts until you stop.
+		if (forward <= 0) {
+			camSprinting = false;
+		} else if (keys.sprint()) {
+			camSprinting = true;
 		}
 
-		double speed = 0.6 * Modules.FREECAM_SPEED.get() * (keys.sprint() ? 2.0 : 1.0);
-		Vec3 look = Vec3.directionFromRotation(camPitch, camYaw);
-		Vec3 left = Vec3.directionFromRotation(0.0F, camYaw - 90.0F);
-		Vec3 move = look.scale(forward).add(left.scale(strafe)).add(0.0, up, 0.0);
-		if (move.lengthSqr() > 1.0E-6) {
-			camPos = camPos.add(move.normalize().scale(speed));
+		double flySpeed = SPECTATOR_FLY_SPEED * freecamSpeed;
+		double vx = camVelocity.x;
+		double vy = camVelocity.y + up * flySpeed * 3.0;
+		double vz = camVelocity.z;
+		// Entity.getInputVector with the player's 0.98 input scale.
+		double ix = strafe * 0.98;
+		double iz = forward * 0.98;
+		double length = ix * ix + iz * iz;
+		if (length >= 1.0E-7) {
+			double scale = (camSprinting ? 2.0 : 1.0) * flySpeed / Math.max(1.0, Math.sqrt(length));
+			ix *= scale;
+			iz *= scale;
+			float sin = Mth.sin(camYaw * Mth.DEG_TO_RAD);
+			float cos = Mth.cos(camYaw * Mth.DEG_TO_RAD);
+			vx += ix * cos - iz * sin;
+			vz += iz * cos + ix * sin;
 		}
+
+		camPos = camPos.add(vx, vy, vz);
+		// Air drag while flying: 0.91 sideways, 0.6 up and down.
+		camVelocity = new Vec3(vx * 0.91, vy * 0.6, vz * 0.91);
+		if (camVelocity.lengthSqr() < 1.0E-8) {
+			camVelocity = Vec3.ZERO;
+		}
+	}
+
+	/**
+	 * Scrolling in freecam changes the flight speed, like in spectator mode (each step is a tenth of the
+	 * normal speed). The speed goes back to the module's setting when freecam is turned off.
+	 *
+	 * @return true if freecam used the scroll, so the hotbar slot should not change
+	 */
+	public static boolean freecamScroll(final Minecraft minecraft, final int steps) {
+		if (!freecam) {
+			return false;
+		}
+
+		if (steps != 0) {
+			freecamSpeed = Math.clamp(Math.round((freecamSpeed + steps * 0.1) * 10.0) / 10.0, MIN_FREECAM_SPEED, MAX_FREECAM_SPEED);
+			if (minecraft.player != null) {
+				minecraft.player.sendOverlayMessage(Component.translatable("imtweakin.freecam.speed", String.format(Locale.ROOT, "%.1f", freecamSpeed)));
+			}
+		}
+
+		return true;
 	}
 
 	public static Vec3 freecamPosition(final float partialTicks) {

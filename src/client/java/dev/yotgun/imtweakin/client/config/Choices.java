@@ -23,8 +23,6 @@ public final class Choices {
 
 	public enum HealthTargets { PLAYERS, MOBS, ALL }
 
-	public enum HealthStyle { HEARTS, NUMBER }
-
 	public enum ClockFormat { TWENTY_FOUR_HOUR, TWELVE_HOUR }
 
 	public enum SpeedUnit { BLOCKS_PER_SECOND, KILOMETERS_PER_HOUR }
@@ -51,4 +49,13 @@ public final class Choices {
 	public enum WeatherMode { CLEAR, RAIN, THUNDER }
 
 	public enum BossBarColour { DEFAULT, PINK, BLUE, RED, GREEN, YELLOW, PURPLE, WHITE }
+
+	/** Better Crosshair shapes. Brackets is the cross with an L in each corner, a favourite from PvP packs. */
+	public enum CrosshairShape { CROSS, DOT, CIRCLE, T_SHAPE, X, BRACKETS }
+
+	/** Invert is vanilla's look: the crosshair is the opposite of whatever is behind it. */
+	public enum CrosshairColorMode { INVERT, SOLID }
+
+	/** Visual style of HUD elements (General → Interface). */
+	public enum HudStyle { GLASS, MINIMAL, ACCENT_BORDER, PLAIN, UNIFIED }
 }

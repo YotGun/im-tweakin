@@ -15,6 +15,7 @@ public interface ValueFormat {
 	ValueFormat PERCENT = value -> Component.translatable("imtweakin.unit.percent", (int) Math.round(value * 100.0));
 	ValueFormat PERCENT_OR_OFF = value -> value <= 0.0 ? CommonComponents.OPTION_OFF : PERCENT.value(value);
 	ValueFormat INTEGER = value -> Component.literal(Integer.toString((int) Math.round(value)));
+	ValueFormat INTEGER_OR_OFF = value -> value <= 0.0 ? CommonComponents.OPTION_OFF : INTEGER.value(value);
 	ValueFormat DECIMAL = value -> Component.literal(String.format(Locale.ROOT, "%.2f", value));
 	ValueFormat SECONDS = unit("seconds");
 	ValueFormat BLOCKS = unit("blocks");
@@ -22,6 +23,7 @@ public interface ValueFormat {
 	ValueFormat MULTIPLIER = unit("multiplier");
 	ValueFormat HEARTS = unit("hearts");
 	ValueFormat TICKS = unit("ticks");
+	ValueFormat PIXELS = unit("pixels");
 
 	/** A value followed by a unit from the lang file ({@code imtweakin.unit.<key>}), with trailing ".0" removed. */
 	static ValueFormat unit(final String key) {

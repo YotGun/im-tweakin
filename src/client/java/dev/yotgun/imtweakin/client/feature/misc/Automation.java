@@ -1,15 +1,23 @@
 package dev.yotgun.imtweakin.client.feature.misc;
 
 import dev.yotgun.imtweakin.client.config.Modules;
+import dev.yotgun.imtweakin.client.feature.inventory.ClickPacer;
 import dev.yotgun.imtweakin.client.feature.inventory.SlotLocks;
+import dev.yotgun.imtweakin.client.feature.survival.ToolProtection;
 import dev.yotgun.imtweakin.client.mixin.FishingHookAccessor;
+import java.util.Arrays;
+import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
@@ -17,6 +25,9 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.FishingRodItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
@@ -30,8 +41,12 @@ public final class Automation {
 	private static final int OFFHAND_SLOT = 45;
 
 	private static final ItemStack[] lastHotbar = new ItemStack[10];
+	private static @Nullable ClientLevel lastLevel;
+	private static int manualActionSuppressTicks;
 	private static int toolPreviousSlot = -1;
+	private static int toolSelectedSlot = -1;
 	private static int elytraSwappedFrom = -1;
+	private static @Nullable ItemStack swappedChestplate;
 	private static boolean jumpWasDown;
 	/** Whether the player was off the ground at the end of the last tick, so a jump press is a second jump. */
 	private static boolean airborneLastTick;
@@ -39,20 +54,48 @@ public final class Automation {
 	private static int deathTicks;
 	private static int afkTicks;
 	private static int afkSneakTicks;
+	private static boolean afkHoldingSneak;
 	private static boolean afkRotateBack;
+	private static double lastAfkX = Double.NaN;
+	private static double lastAfkY = Double.NaN;
+	private static double lastAfkZ = Double.NaN;
+	private static float lastAfkYaw = Float.NaN;
+	private static float lastAfkPitch = Float.NaN;
 	private static int fishCooldown;
+	private static int fishReactTicks = -1;
 	private static int recastTicks = -1;
 
 	private Automation() {
 	}
 
+	/** Suppresses Auto Replenish briefly after an intentional Q drop or F offhand swap. */
+	public static void onManualDropOrSwap() {
+		manualActionSuppressTicks = 3;
+	}
+
 	public static void tick(final Minecraft minecraft) {
 		autoRespawn(minecraft);
 		LocalPlayer player = minecraft.player;
-		if (player == null || minecraft.gameMode == null) {
-			toolPreviousSlot = -1;
-			elytraSwappedFrom = -1;
+		ClientLevel level = minecraft.level;
+		if (player == null || minecraft.gameMode == null || level == null) {
+			resetSession(minecraft);
 			return;
+		}
+
+		if (level != lastLevel) {
+			lastLevel = level;
+			Arrays.fill(lastHotbar, null);
+			toolPreviousSlot = -1;
+			toolSelectedSlot = -1;
+			elytraSwappedFrom = -1;
+			swappedChestplate = null;
+			fishReactTicks = -1;
+			recastTicks = -1;
+			lastAfkX = Double.NaN;
+		}
+
+		if (manualActionSuppressTicks > 0) {
+			manualActionSuppressTicks--;
 		}
 
 		autoToolSwitchBack(minecraft, player);
@@ -63,9 +106,32 @@ public final class Automation {
 			autoFish(minecraft, player);
 		} else {
 			remember(player);
+			releaseAfkSneak(minecraft);
 		}
 
 		jumpWasDown = minecraft.options.keyJump.isDown();
+	}
+
+	private static void resetSession(final Minecraft minecraft) {
+		lastLevel = null;
+		Arrays.fill(lastHotbar, null);
+		toolPreviousSlot = -1;
+		toolSelectedSlot = -1;
+		elytraSwappedFrom = -1;
+		swappedChestplate = null;
+		afkTicks = 0;
+		lastAfkX = Double.NaN;
+		fishReactTicks = -1;
+		recastTicks = -1;
+		releaseAfkSneak(minecraft);
+	}
+
+	private static void releaseAfkSneak(final Minecraft minecraft) {
+		if (afkHoldingSneak) {
+			minecraft.options.keyShift.setDown(false);
+			afkHoldingSneak = false;
+			afkSneakTicks = 0;
+		}
 	}
 
 	// --- Auto Replenish ----------------------------------------------------------------------------------
@@ -74,6 +140,15 @@ public final class Automation {
 		Inventory inventory = player.getInventory();
 		if (!Modules.AUTO_REPLENISH.enabled() || player.hasInfiniteMaterials()) {
 			remember(player);
+			return;
+		}
+
+		if (manualActionSuppressTicks > 0) {
+			remember(player);
+			return;
+		}
+
+		if (ClickPacer.isServerCompat() && (!ClickPacer.canBackgroundInventoryClick(player) || ClickPacer.isBusy())) {
 			return;
 		}
 
@@ -108,12 +183,22 @@ public final class Automation {
 
 			if (empty) {
 				// Swap the whole stack in: button 0–8 is a hotbar slot, 40 the offhand.
-				minecraft.gameMode.handleContainerInput(player.inventoryMenu.containerId, source, i == 9 ? 40 : i, ContainerInput.SWAP, player);
+				ClickPacer.click(minecraft, player.inventoryMenu, source, i == 9 ? 40 : i, ContainerInput.SWAP);
 			} else {
 				// Top up: pick up the spare stack, drop it on the low one, and put back anything that didn't fit.
-				click(minecraft, player, source);
-				click(minecraft, player, menuSlot);
-				if (!player.inventoryMenu.getCarried().isEmpty()) {
+				int cid = player.inventoryMenu.containerId;
+				ClickPacer.click(minecraft, player.inventoryMenu, source, 0, ContainerInput.PICKUP);
+				ClickPacer.click(minecraft, player.inventoryMenu, menuSlot, 0, ContainerInput.PICKUP);
+				if (ClickPacer.isServerCompat()) {
+					ClickPacer.enqueue(cid, () -> {
+						LocalPlayer p = minecraft.player;
+						if (p != null && p.containerMenu.containerId == cid && !p.inventoryMenu.getCarried().isEmpty()) {
+							click(minecraft, p, source);
+							return true;
+						}
+						return false;
+					});
+				} else if (!player.inventoryMenu.getCarried().isEmpty()) {
 					click(minecraft, player, source);
 				}
 			}
@@ -135,16 +220,43 @@ public final class Automation {
 		lastHotbar[9] = player.getOffhandItem().copy();
 	}
 
-	/** A main inventory (not hotbar) slot holding the same item, as an inventory menu slot number, or -1. */
+	/**
+	 * A main inventory (not hotbar) slot holding a matching replacement item, as an inventory menu slot number, or -1.
+	 * For damageable unstackable items (tools/weapons), matches ignoring durability damage so a broken tool can be
+	 * replaced with a fresh one.
+	 */
 	private static int findInMain(final LocalPlayer player, final ItemStack like) {
+		boolean ignoreDamage = !like.isStackable() && like.isDamageableItem();
+		ItemStack normalizedLike = ignoreDamage ? stripDamage(like) : like;
+		int fallbackSlot = -1;
 		for (int slot = InventoryMenu.INV_SLOT_START; slot < InventoryMenu.INV_SLOT_END; slot++) {
 			ItemStack stack = player.inventoryMenu.getSlot(slot).getItem();
-			if (!stack.isEmpty() && ItemStack.isSameItemSameComponents(stack, like) && !SlotLocks.blocksMove(player.inventoryMenu.getSlot(slot))) {
+			if (stack.isEmpty() || SlotLocks.blocksMove(player.inventoryMenu.getSlot(slot))) {
+				continue;
+			}
+
+			if (ignoreDamage) {
+				if (stack.getItem() != like.getItem() || ToolProtection.isProtectedStack(stack)) {
+					continue;
+				}
+				if (ItemStack.isSameItemSameComponents(stripDamage(stack), normalizedLike)) {
+					return slot;
+				}
+				if (fallbackSlot < 0) {
+					fallbackSlot = slot;
+				}
+			} else if (ItemStack.isSameItemSameComponents(stack, like)) {
 				return slot;
 			}
 		}
 
-		return -1;
+		return fallbackSlot;
+	}
+
+	private static ItemStack stripDamage(final ItemStack stack) {
+		ItemStack copy = stack.copyWithCount(1);
+		copy.remove(DataComponents.DAMAGE);
+		return copy;
 	}
 
 	private static void click(final Minecraft minecraft, final LocalPlayer player, final int slot) {
@@ -166,12 +278,17 @@ public final class Automation {
 			return;
 		}
 
+		Holder<Enchantment> efficiency = minecraft.level.registryAccess()
+			.lookup(Registries.ENCHANTMENT)
+			.flatMap(lookup -> lookup.get(Enchantments.EFFICIENCY))
+			.orElse(null);
+
 		Inventory inventory = player.getInventory();
 		int current = inventory.getSelectedSlot();
 		int best = current;
-		float bestScore = score(inventory.getItem(current), state);
+		float bestScore = score(inventory.getItem(current), state, efficiency);
 		for (int i = 0; i < 9; i++) {
-			float score = score(inventory.getItem(i), state);
+			float score = score(inventory.getItem(i), state, efficiency);
 			if (score > bestScore) {
 				best = i;
 				bestScore = score;
@@ -184,10 +301,11 @@ public final class Automation {
 			}
 
 			inventory.setSelectedSlot(best);
+			toolSelectedSlot = best;
 		}
 	}
 
-	private static float score(final ItemStack stack, final BlockState state) {
+	private static float score(final ItemStack stack, final BlockState state, final @Nullable Holder<Enchantment> efficiency) {
 		// Never pick a tool that is about to break, or one Tool Protection would stop you using.
 		if (stack.isDamageableItem()) {
 			int left = stack.getMaxDamage() - stack.getDamageValue();
@@ -200,6 +318,13 @@ public final class Automation {
 		}
 
 		float speed = stack.getDestroySpeed(state);
+		if (speed > 1.0F && efficiency != null) {
+			int level = EnchantmentHelper.getItemEnchantmentLevel(efficiency, stack);
+			if (level > 0) {
+				speed += (float) (level * level + 1);
+			}
+		}
+
 		// A tool that gets the drops beats a faster one that doesn't (like a pickaxe on iron ore).
 		if (state.requiresCorrectToolForDrops() && stack.isCorrectToolForDrops(state)) {
 			speed += 1000.0F;
@@ -215,12 +340,21 @@ public final class Automation {
 
 		if (!Modules.AUTO_TOOL.enabled() || !Modules.AUTO_TOOL_SWITCH_BACK.get()) {
 			toolPreviousSlot = -1;
+			toolSelectedSlot = -1;
+			return;
+		}
+
+		// Respect manual hotbar switches made by the player while mining.
+		if (toolSelectedSlot >= 0 && player.getInventory().getSelectedSlot() != toolSelectedSlot) {
+			toolPreviousSlot = -1;
+			toolSelectedSlot = -1;
 			return;
 		}
 
 		if (!minecraft.options.keyAttack.isDown() && !minecraft.gameMode.isDestroying()) {
 			player.getInventory().setSelectedSlot(toolPreviousSlot);
 			toolPreviousSlot = -1;
+			toolSelectedSlot = -1;
 		}
 	}
 
@@ -231,6 +365,7 @@ public final class Automation {
 		airborneLastTick = !player.onGround();
 		if (!Modules.AUTO_ELYTRA.enabled()) {
 			elytraSwappedFrom = -1;
+			swappedChestplate = null;
 			return;
 		}
 
@@ -239,14 +374,20 @@ public final class Automation {
 		boolean jumpPressed = minecraft.options.keyJump.isDown() && !jumpWasDown && airborne;
 		ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
 		if (jumpPressed && !player.onGround() && !player.isFallFlying() && !player.isInLiquid() && !player.onClimbable()
-			&& !player.getAbilities().flying && !player.isPassenger() && !LivingEntity.canGlideUsing(chest, EquipmentSlot.CHEST)) {
+			&& !player.getAbilities().flying && !player.isPassenger() && !player.hasEffect(MobEffects.LEVITATION)
+			&& !LivingEntity.canGlideUsing(chest, EquipmentSlot.CHEST)
+			&& !SlotLocks.blocksMove(player.inventoryMenu.getSlot(CHEST_SLOT))) {
 			int elytra = findElytra(player);
 			if (elytra >= 0) {
-				swapWithChest(minecraft, player, elytra);
-				// Swapping back puts the chestplate (or nothing) back where the elytra came from.
-				elytraSwappedFrom = elytra;
+				ItemStack previousChest = chest.copy();
+				swapWithChestImmediate(minecraft, player, elytra);
 				if (player.tryToStartFallFlying()) {
 					player.connection.send(new ServerboundPlayerCommandPacket(player, ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
+					elytraSwappedFrom = elytra;
+					swappedChestplate = previousChest;
+				} else {
+					// Gliding failed to start; put the chestplate right back.
+					swapWithChestImmediate(minecraft, player, elytra);
 				}
 			}
 
@@ -254,12 +395,58 @@ public final class Automation {
 		}
 
 		if (elytraSwappedFrom >= 0 && (player.onGround() || player.isInLiquid()) && !player.isFallFlying()) {
-			if (Modules.AUTO_ELYTRA_SWAP_BACK.get() && chest.has(DataComponents.GLIDER)) {
-				swapWithChest(minecraft, player, elytraSwappedFrom);
+			if (ClickPacer.isServerCompat() && !ClickPacer.canBackgroundInventoryClick(player)) {
+				return; // Wait until landed/settled in Server Compatibility mode.
+			}
+
+			if (Modules.AUTO_ELYTRA_SWAP_BACK.get() && chest.has(DataComponents.GLIDER)
+				&& !SlotLocks.blocksMove(player.inventoryMenu.getSlot(CHEST_SLOT))) {
+				int targetSlot = findSwappedChestplateSlot(player);
+				if (targetSlot >= 0) {
+					swapWithChest(minecraft, player, targetSlot);
+				}
 			}
 
 			elytraSwappedFrom = -1;
+			swappedChestplate = null;
 		}
+	}
+
+	/** Finds where the swapped-out chestplate currently sits, preventing slot-drift corruption if inventory changed mid-flight. */
+	private static int findSwappedChestplateSlot(final LocalPlayer player) {
+		ItemStack wanted = swappedChestplate;
+		if (wanted == null || wanted.isEmpty()) {
+			// Chest slot was originally empty: only swap back into the original slot if it is still empty.
+			if (elytraSwappedFrom >= InventoryMenu.INV_SLOT_START && elytraSwappedFrom < InventoryMenu.USE_ROW_SLOT_END
+				&& player.inventoryMenu.getSlot(elytraSwappedFrom).getItem().isEmpty()
+				&& !SlotLocks.blocksMove(player.inventoryMenu.getSlot(elytraSwappedFrom))) {
+				return elytraSwappedFrom;
+			}
+			for (int slot = InventoryMenu.INV_SLOT_START; slot < InventoryMenu.USE_ROW_SLOT_END; slot++) {
+				if (player.inventoryMenu.getSlot(slot).getItem().isEmpty() && !SlotLocks.blocksMove(player.inventoryMenu.getSlot(slot))) {
+					return slot;
+				}
+			}
+			return -1;
+		}
+
+		// Prefer the original slot if it still holds the exact chestplate.
+		if (elytraSwappedFrom >= InventoryMenu.INV_SLOT_START && elytraSwappedFrom < InventoryMenu.USE_ROW_SLOT_END) {
+			ItemStack candidate = player.inventoryMenu.getSlot(elytraSwappedFrom).getItem();
+			if (ItemStack.isSameItemSameComponents(candidate, wanted) && !SlotLocks.blocksMove(player.inventoryMenu.getSlot(elytraSwappedFrom))) {
+				return elytraSwappedFrom;
+			}
+		}
+
+		// Otherwise search the inventory for where the chestplate moved.
+		for (int slot = InventoryMenu.INV_SLOT_START; slot < InventoryMenu.USE_ROW_SLOT_END; slot++) {
+			ItemStack candidate = player.inventoryMenu.getSlot(slot).getItem();
+			if (ItemStack.isSameItemSameComponents(candidate, wanted) && !SlotLocks.blocksMove(player.inventoryMenu.getSlot(slot))) {
+				return slot;
+			}
+		}
+
+		return -1;
 	}
 
 	/** An inventory menu slot holding a usable elytra, or -1. */
@@ -274,13 +461,23 @@ public final class Automation {
 		return -1;
 	}
 
-	private static void swapWithChest(final Minecraft minecraft, final LocalPlayer player, final int slot) {
+	private static void swapWithChestImmediate(final Minecraft minecraft, final LocalPlayer player, final int slot) {
 		if (slot >= InventoryMenu.USE_ROW_SLOT_START) {
 			minecraft.gameMode.handleContainerInput(player.inventoryMenu.containerId, CHEST_SLOT, slot - InventoryMenu.USE_ROW_SLOT_START, ContainerInput.SWAP, player);
 		} else {
 			click(minecraft, player, slot);
 			click(minecraft, player, CHEST_SLOT);
 			click(minecraft, player, slot);
+		}
+	}
+
+	private static void swapWithChest(final Minecraft minecraft, final LocalPlayer player, final int slot) {
+		if (slot >= InventoryMenu.USE_ROW_SLOT_START) {
+			ClickPacer.click(minecraft, player.inventoryMenu, CHEST_SLOT, slot - InventoryMenu.USE_ROW_SLOT_START, ContainerInput.SWAP);
+		} else {
+			ClickPacer.click(minecraft, player.inventoryMenu, slot, 0, ContainerInput.PICKUP);
+			ClickPacer.click(minecraft, player.inventoryMenu, CHEST_SLOT, 0, ContainerInput.PICKUP);
+			ClickPacer.click(minecraft, player.inventoryMenu, slot, 0, ContainerInput.PICKUP);
 		}
 	}
 
@@ -311,15 +508,49 @@ public final class Automation {
 
 	private static void antiAfk(final Minecraft minecraft, final LocalPlayer player) {
 		if (afkSneakTicks > 0 && --afkSneakTicks == 0) {
-			minecraft.options.keyShift.setDown(false);
+			releaseAfkSneak(minecraft);
 		}
 
 		if (!Modules.ANTI_AFK.enabled()) {
 			afkTicks = 0;
+			releaseAfkSneak(minecraft);
 			return;
 		}
 
-		if (++afkTicks < (int) (Modules.ANTI_AFK_INTERVAL.get() * 20.0)) {
+		// Detect real player activity: movement, look changes, or active input keys reset the idle timer.
+		boolean playerInput = minecraft.options.keyUp.isDown()
+			|| minecraft.options.keyDown.isDown()
+			|| minecraft.options.keyLeft.isDown()
+			|| minecraft.options.keyRight.isDown()
+			|| minecraft.options.keyJump.isDown()
+			|| minecraft.options.keyAttack.isDown()
+			|| minecraft.options.keyUse.isDown()
+			|| (minecraft.options.keyShift.isDown() && !afkHoldingSneak);
+
+		boolean movedOrTurned = !Double.isNaN(lastAfkX)
+			&& (Math.abs(player.getX() - lastAfkX) > 0.05
+				|| Math.abs(player.getZ() - lastAfkZ) > 0.05
+				|| Math.abs(player.getYRot() - lastAfkYaw) > 0.5F
+				|| Math.abs(player.getXRot() - lastAfkPitch) > 0.5F);
+
+		lastAfkX = player.getX();
+		lastAfkY = player.getY();
+		lastAfkZ = player.getZ();
+		lastAfkYaw = player.getYRot();
+		lastAfkPitch = player.getXRot();
+
+		if (playerInput || movedOrTurned) {
+			afkTicks = 0;
+			return;
+		}
+
+		int intervalTicks = (int) (Modules.ANTI_AFK_INTERVAL.get() * 20.0);
+		if (ClickPacer.isServerCompat()) {
+			// Slight variance so intervals aren't mechanically identical.
+			intervalTicks = Math.max(40, intervalTicks);
+		}
+
+		if (++afkTicks < intervalTicks) {
 			return;
 		}
 
@@ -329,12 +560,19 @@ public final class Automation {
 		}
 
 		if (Modules.ANTI_AFK_ROTATE.get()) {
-			player.setYRot(player.getYRot() + (afkRotateBack ? -15.0F : 15.0F));
+			// Quantize rotation delta to vanilla mouse sensitivity GCD so anticheats don't flag non-GCD snaps.
+			double sens = minecraft.options.sensitivity().get() * 0.6 + 0.2;
+			float gcd = (float) (sens * sens * sens * 8.0 * 0.15);
+			float rawDelta = (float) (ThreadLocalRandom.current().nextDouble(4.0, 12.0) * (afkRotateBack ? -1.0 : 1.0));
+			float quantized = gcd > 1.0E-5F ? Math.round(rawDelta / gcd) * gcd : rawDelta;
+			player.setYRot(player.getYRot() + quantized);
+			lastAfkYaw = player.getYRot();
 			afkRotateBack = !afkRotateBack;
 		}
 
-		if (Modules.ANTI_AFK_SNEAK.get()) {
+		if (Modules.ANTI_AFK_SNEAK.get() && !minecraft.options.keyShift.isDown()) {
 			minecraft.options.keyShift.setDown(true);
+			afkHoldingSneak = true;
 			afkSneakTicks = 5;
 		}
 	}
@@ -344,6 +582,7 @@ public final class Automation {
 	private static void autoFish(final Minecraft minecraft, final LocalPlayer player) {
 		if (!Modules.AUTO_FISH.enabled()) {
 			recastTicks = -1;
+			fishReactTicks = -1;
 			return;
 		}
 
@@ -356,13 +595,30 @@ public final class Automation {
 			: player.getOffhandItem().getItem() instanceof FishingRodItem ? InteractionHand.OFF_HAND : null;
 		if (hand == null) {
 			recastTicks = -1;
+			fishReactTicks = -1;
 			return;
 		}
 
-		if (player.fishing != null && ((FishingHookAccessor) player.fishing).imtweakin$biting() && fishCooldown == 0) {
-			minecraft.gameMode.useItem(player, hand);
-			fishCooldown = 10;
-			recastTicks = Modules.AUTO_FISH_RECAST.get() ? (int) Math.round(Modules.AUTO_FISH_DELAY.get() * 20.0) : -1;
+		if (player.fishing != null && ((FishingHookAccessor) player.fishing).imtweakin$biting() && fishCooldown == 0 && fishReactTicks < 0) {
+			// Human-like reaction delay (longer in Server Compatibility mode) instead of 0-tick instant reeling.
+			fishReactTicks = ClickPacer.isServerCompat()
+				? ThreadLocalRandom.current().nextInt(3, 8)
+				: ThreadLocalRandom.current().nextInt(1, 3);
+		}
+
+		if (fishReactTicks > 0) {
+			fishReactTicks--;
+			return;
+		} else if (fishReactTicks == 0) {
+			fishReactTicks = -1;
+			if (player.fishing != null && !ToolProtection.blocks(minecraft, player, hand)) {
+				minecraft.gameMode.useItem(player, hand);
+				player.swing(hand, player.getItemInHand(hand).getInteractAnimation(), false);
+				fishCooldown = 10;
+				int baseRecast = (int) Math.round(Modules.AUTO_FISH_DELAY.get() * 20.0);
+				int jitter = ClickPacer.isServerCompat() ? ThreadLocalRandom.current().nextInt(0, 6) : 0;
+				recastTicks = Modules.AUTO_FISH_RECAST.get() ? baseRecast + jitter : -1;
+			}
 			return;
 		}
 
@@ -370,8 +626,9 @@ public final class Automation {
 			recastTicks--;
 		} else if (recastTicks == 0) {
 			recastTicks = -1;
-			if (player.fishing == null) {
+			if (player.fishing == null && !ToolProtection.blocks(minecraft, player, hand)) {
 				minecraft.gameMode.useItem(player, hand);
+				player.swing(hand, player.getItemInHand(hand).getInteractAnimation(), false);
 				fishCooldown = 10;
 			}
 		}

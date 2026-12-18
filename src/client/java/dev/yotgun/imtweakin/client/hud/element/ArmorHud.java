@@ -124,9 +124,9 @@ public final class ArmorHud extends HudModule {
 			: Integer.toString(remaining);
 	}
 
-	/** Vanilla's durability bar colour: green when new, red when nearly broken. */
+	/** Harmonized durability colour matching the HUD palette (or Durability Colors if enabled). */
 	static int color(final ItemStack stack) {
-		return stack.isDamageableItem() ? stack.getBarColor() | 0xFF000000 : VALUE;
+		return HudModule.durabilityColor(stack);
 	}
 
 	static ItemStack sample(final ItemStack stack, final float damage) {

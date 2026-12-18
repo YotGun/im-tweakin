@@ -4,6 +4,7 @@ import dev.yotgun.imtweakin.client.feature.EffectVisuals;
 import net.minecraft.client.renderer.fog.environment.MobEffectFogEnvironment;
 import net.minecraft.core.Holder;
 import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.material.FogType;
@@ -27,7 +28,8 @@ abstract class MobEffectFogEnvironmentMixin {
 		}
 
 		Holder<MobEffect> effect = this.getMobEffect();
-		if (EffectVisuals.hideNegative() || effect.is(MobEffects.BLINDNESS) && EffectVisuals.blindness() <= 0.0F) {
+		boolean negative = effect.value().getCategory() == MobEffectCategory.HARMFUL;
+		if ((EffectVisuals.hideNegative() && negative) || effect.is(MobEffects.BLINDNESS) && EffectVisuals.blindness() <= 0.0F) {
 			cir.setReturnValue(false);
 		}
 	}

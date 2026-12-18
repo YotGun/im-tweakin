@@ -59,14 +59,51 @@ public final class Theme {
 		return luminance(accent()) > 0.45F ? 0xFF0C0E11 : 0xFFFFFFFF;
 	}
 
-	/** Whether the HUD draws its translucent backgrounds (and so needs no text shadow). */
+	/** Current visual HUD style preset. */
+	public static dev.yotgun.imtweakin.client.config.Choices.HudStyle hudStyle() {
+		return Modules.INTERFACE_HUD_STYLE.get();
+	}
+
+	/** Whether the HUD draws its translucent backgrounds. */
 	public static boolean hudBackgrounds() {
-		return Modules.INTERFACE_HUD_BACKGROUND.get();
+		return !Modules.INTERFACE_HUD_STYLE.is(dev.yotgun.imtweakin.client.config.Choices.HudStyle.PLAIN);
 	}
 
 	/** The colour behind HUD elements, at the opacity the player picked. */
 	public static int hudBackground() {
 		return ARGB.color(Math.round(Modules.INTERFACE_HUD_OPACITY.getFloat() * 255.0F), HUD_BACKGROUND_RGB);
+	}
+
+	/** Optional 1px border around HUD chips so they remain crisp over bright daytime sky. */
+	public static int hudBorder() {
+		return switch (hudStyle()) {
+			case GLASS, UNIFIED -> HAIRLINE;
+			case ACCENT_BORDER -> fade(accent(), 0.38F);
+			case MINIMAL -> 0x18FFFFFF;
+			case PLAIN -> 0;
+		};
+	}
+
+	/** Global HUD scale multiplier. */
+	public static float hudScale() {
+		return Modules.INTERFACE_HUD_SCALE.getFloat();
+	}
+
+	/** Global safe inset from screen edges in GUI pixels. */
+	public static int hudMargin() {
+		return Modules.INTERFACE_HUD_MARGIN.getInt();
+	}
+
+	/** Smart text shadow: always on for Plain text, and on for translucent chips under 75% opacity when enabled. */
+	public static boolean hudTextShadow() {
+		if (!hudBackgrounds()) {
+			return true;
+		}
+		return Modules.INTERFACE_HUD_SHADOW.get() && Modules.INTERFACE_HUD_OPACITY.get() < 0.75;
+	}
+
+	public static boolean hudAutoHide() {
+		return Modules.INTERFACE_HUD_AUTO_HIDE.get();
 	}
 
 	public static boolean animations() {

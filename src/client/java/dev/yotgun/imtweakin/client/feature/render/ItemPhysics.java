@@ -62,7 +62,8 @@ public final class ItemPhysics {
 		float age = entity.tickCount + partialTicks;
 		float last = tumbling.imtweakin$lastAge();
 		tumbling.imtweakin$setLastAge(age);
-		boolean resting = entity.onGround() || entity.isInWater();
+		boolean resting = entity.onGround();
+		boolean inWater = entity.isInWater() && !resting;
 		float spin = tumbling.imtweakin$spin();
 		if (last < 0.0F) {
 			// First time this item is drawn: already lying there, or a random angle if it is still flying.
@@ -72,14 +73,21 @@ public final class ItemPhysics {
 		}
 
 		float ticks = Math.clamp(age - last, 0.0F, 4.0F);
-		if (!resting) {
+		if (inWater) {
+			// Gentle buoyant bobbing tilt in water instead of snapping flat.
+			float target = Mth.sin(age * 0.15F + entity.bobOffs) * 18.0F;
+			float factor = 1.0F - (float) Math.pow(0.85, ticks);
+			spin += (target - spin) * factor;
+		} else if (!resting) {
 			float speed = Math.clamp((float) entity.getDeltaMovement().length() * 120.0F, MIN_SPEED, MAX_SPEED) * strength;
 			// Half the items tumble forwards, half backwards.
 			spin += (entity.bobOffs > Mth.PI ? -speed : speed) * ticks;
 		} else {
 			float side = flat ? 180.0F : 90.0F;
 			float target = Math.round(spin / side) * side;
-			spin += (target - spin) * Math.min(1.0F, ticks * 0.3F);
+			// Frame-rate independent exponential decay toward the nearest flat side.
+			float factor = 1.0F - (float) Math.pow(0.7, ticks);
+			spin += (target - spin) * factor;
 			if (Math.abs(target - spin) < 0.5F) {
 				spin = target;
 			}

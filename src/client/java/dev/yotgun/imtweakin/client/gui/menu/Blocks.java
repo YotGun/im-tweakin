@@ -1,6 +1,7 @@
 package dev.yotgun.imtweakin.client.gui.menu;
 
 import dev.yotgun.imtweakin.client.config.Module;
+import dev.yotgun.imtweakin.client.feature.render.Crosshair;
 import dev.yotgun.imtweakin.client.feature.survival.Waypoints;
 import dev.yotgun.imtweakin.client.feature.survival.Waypoints.Waypoint;
 import dev.yotgun.imtweakin.client.gui.ui.Anim;
@@ -369,6 +370,67 @@ final class Blocks {
 		}
 	}
 
+	/** A highlighted note, e.g. a warning about resource packs. A coloured bar on the left marks how serious it is. */
+	static final class Notice extends Block {
+		private final Component text;
+		private final int color;
+		private List<FormattedCharSequence> lines = List.of();
+
+		Notice(final Component text, final int color) {
+			this.text = text;
+			this.color = color;
+		}
+
+		@Override
+		protected int layout() {
+			this.lines = this.font.split(this.text, Math.max(20, this.width - 22));
+			return this.lines.size() * 10 + 12;
+		}
+
+		@Override
+		void draw(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY) {
+			Draw.round(graphics, this.x, this.y, this.width, this.height, Theme.mix(Theme.SURFACE, this.color, 0.10F), 3);
+			graphics.fill(this.x + 5, this.y + 5, this.x + 7, this.y + this.height - 5, this.color);
+			for (int i = 0; i < this.lines.size(); i++) {
+				Draw.text(graphics, this.font, this.lines.get(i), this.x + 14, this.y + 7 + i * 10, Theme.TEXT);
+			}
+		}
+
+		@Override
+		int gapAfter() {
+			return 10;
+		}
+	}
+
+	/** Better Crosshair: the crosshair as it looks right now, over a dark, a sky and a bright background. */
+	static final class CrosshairPreview extends Block {
+		private static final int HEIGHT = 60;
+		private static final int[] BACKGROUNDS = {0xFF2A2C31, 0xFF7FA9E8, 0xFFE4DCB4};
+
+		@Override
+		protected int layout() {
+			return HEIGHT;
+		}
+
+		@Override
+		void draw(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY) {
+			Draw.round(graphics, this.x, this.y, this.width, this.height, Theme.SURFACE, 3);
+			int gap = 4;
+			int panelW = (this.width - 8 - gap * (BACKGROUNDS.length - 1)) / BACKGROUNDS.length;
+			int scale = Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
+			for (int i = 0; i < BACKGROUNDS.length; i++) {
+				int panelX = this.x + 4 + i * (panelW + gap);
+				Draw.round(graphics, panelX, this.y + 4, panelW, this.height - 8, BACKGROUNDS[i], 2);
+				Crosshair.draw(graphics, panelX + panelW / 2.0F, this.y + this.height / 2.0F, scale);
+			}
+		}
+
+		@Override
+		int gapAfter() {
+			return 12;
+		}
+	}
+
 	/**
 	 * A waypoint, edited in place: colour dot (click for the next colour), name, where it is, show/hide and
 	 * delete.
@@ -386,10 +448,14 @@ final class Blocks {
 			this.color = this.add(new ColorDot(waypoint));
 			this.name = this.add(new TextField(Component.translatable("imtweakin.waypoints.name"), 32));
 			this.name.setValue(waypoint.name);
-			this.name.setResponder(value -> waypoint.name = value);
+			this.name.setResponder(value -> {
+				waypoint.name = value;
+				Waypoints.save(Minecraft.getInstance());
+			});
 			this.visibility = this.add(new IconButton(waypoint.visible ? Glyph.EYE : Glyph.EYE_OFF, visibilityName(waypoint.visible), 14, () -> {
 				waypoint.visible = !waypoint.visible;
 				this.refreshVisibility();
+				Waypoints.save(Minecraft.getInstance());
 			}));
 			this.delete = this.add(new IconButton(Glyph.TRASH, Component.translatable("imtweakin.waypoints.delete"), 14, onDelete));
 		}
@@ -473,6 +539,7 @@ final class Blocks {
 			}
 
 			this.waypoint.color = Waypoints.COLORS[Math.floorMod(index + direction, Waypoints.COLORS.length)];
+			Waypoints.save(Minecraft.getInstance());
 		}
 
 		@Override

@@ -28,14 +28,25 @@ public final class SignCopy {
 
 	/**
 	 * Called when the server asks to edit a sign. Writes the text and returns true if the editor should not open.
+	 * Holding Sneak always opens the editor normally, and the unwritten back face of an existing written sign is
+	 * never overwritten automatically.
 	 */
 	public static boolean autoWrite(final SignBlockEntity sign, final SignTextSlot slot) {
 		if (!Modules.SIGN_COPY.enabled() || !isEmpty(sign.getText(slot))) {
 			return false;
 		}
 
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft.player != null && minecraft.player.isShiftKeyDown()) {
+			return false;
+		}
+
+		if (slot == SignTextSlot.BACK && !isEmpty(sign.getText(SignTextSlot.FRONT))) {
+			return false;
+		}
+
 		String @Nullable [] lines = Modules.SIGN_COPY_LAST.get() ? lastText() : template();
-		ClientPacketListener connection = Minecraft.getInstance().getConnection();
+		ClientPacketListener connection = minecraft.getConnection();
 		if (lines == null || connection == null) {
 			return false;
 		}

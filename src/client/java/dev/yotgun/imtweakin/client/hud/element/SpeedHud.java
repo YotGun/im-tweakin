@@ -2,6 +2,7 @@ package dev.yotgun.imtweakin.client.hud.element;
 
 import dev.yotgun.imtweakin.client.config.Choices.SpeedUnit;
 import dev.yotgun.imtweakin.client.config.Modules;
+import dev.yotgun.imtweakin.client.gui.ui.Theme;
 import dev.yotgun.imtweakin.client.hud.HudModule;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
@@ -23,6 +24,16 @@ public final class SpeedHud extends HudModule {
 
 	public SpeedHud() {
 		super(Modules.SPEED);
+	}
+
+	@Override
+	protected boolean stabilizeWidth() {
+		return true;
+	}
+
+	@Override
+	public @Nullable Component unifiedSegment(final boolean preview) {
+		return this.prepare(preview) ? this.text : null;
 	}
 
 	public static void tick(final Minecraft minecraft) {
@@ -51,6 +62,10 @@ public final class SpeedHud extends HudModule {
 	@Override
 	protected boolean prepare(final boolean preview) {
 		double speed = Modules.SPEED_VERTICAL.get() ? Math.sqrt(horizontal * horizontal + vertical * vertical) : horizontal;
+		if (!preview && Theme.hudAutoHide() && speed < 0.05) {
+			return false;
+		}
+
 		boolean kmh = Modules.SPEED_UNIT.is(SpeedUnit.KILOMETERS_PER_HOUR);
 		String number = String.format(Locale.ROOT, "%.2f", kmh ? speed * 3.6 : speed);
 		this.text = Component.translatable(kmh ? "imtweakin.hud.speed.kmh" : "imtweakin.hud.speed.bps", value(number));

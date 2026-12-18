@@ -48,9 +48,11 @@ abstract class ItemEntityRendererMixin {
 		float lift = spinState.imtweakin$resting() ? ItemPhysics.lift(box, spinState.imtweakin$spin(), flat) : 0.0F;
 		if (flat) {
 			// Lying down, the model's depth points up, and extra items in the stack are spread along it.
+			// Tiny deterministic Y bias from bobOffset prevents Z-fighting between overlapping flat items.
 			float depth = (float) box.getZsize();
 			float stack = depth * 1.5F * Math.max(0, state.count - 1) / 2.0F;
-			original.call(poseStack, 0.0F, (float) -box.minZ + stack + 0.005F + lift, 0.0F);
+			float zFightBias = (Math.abs(state.bobOffset) % 1.0F) * 0.004F;
+			original.call(poseStack, 0.0F, (float) -box.minZ + stack + 0.005F + zFightBias + lift, 0.0F);
 		} else {
 			original.call(poseStack, 0.0F, (float) -box.minY + lift, 0.0F);
 		}

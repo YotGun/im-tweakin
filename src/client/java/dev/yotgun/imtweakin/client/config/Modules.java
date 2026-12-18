@@ -9,12 +9,14 @@ import dev.yotgun.imtweakin.client.config.Choices.DurabilityDisplay;
 import dev.yotgun.imtweakin.client.config.Choices.F3Layout;
 import dev.yotgun.imtweakin.client.feature.VillagerRefresh;
 import dev.yotgun.imtweakin.client.feature.misc.SoundBlocker;
+import dev.yotgun.imtweakin.client.feature.world.Continuity;
 import dev.yotgun.imtweakin.client.config.Choices.F3Style;
 import dev.yotgun.imtweakin.client.config.Choices.FullbrightMode;
-import dev.yotgun.imtweakin.client.config.Choices.HealthStyle;
 import dev.yotgun.imtweakin.client.config.Choices.HealthTargets;
 import dev.yotgun.imtweakin.client.config.Choices.HotbarRow;
 import dev.yotgun.imtweakin.client.config.Choices.HudLayout;
+import dev.yotgun.imtweakin.client.config.Choices.HudStyle;
+import dev.yotgun.imtweakin.client.config.HudPosition.Anchor;
 import dev.yotgun.imtweakin.client.config.Choices.KeyMode;
 import dev.yotgun.imtweakin.client.config.Choices.LightOverlayMode;
 import dev.yotgun.imtweakin.client.config.Choices.SortOrder;
@@ -74,7 +76,7 @@ public final class Modules {
 	public static final BoolSetting TOTEM_ITEM = BETTER_TOTEM.toggle("item", true)
 		.activeWhen(() -> Modules.TOTEM_ANIMATION.get() && !Modules.TOTEM_MODEL.is(TotemModel.TOTEM));
 	public static final BoolSetting TOTEM_COUNTER = BETTER_TOTEM.toggle("counter", true).section("imtweakin.gui.section.counter");
-	public static final HudPosition TOTEM_COUNTER_POSITION = BETTER_TOTEM.hud(0.1, 1.0);
+	public static final HudPosition TOTEM_COUNTER_POSITION = BETTER_TOTEM.hud(Anchor.BOTTOM_CENTER, -138, 0);
 	public static final BoolSetting TOTEM_COUNTER_SHOW_EMPTY = BETTER_TOTEM.toggle("show_when_empty", false)
 		.activeWhen(() -> Modules.TOTEM_COUNTER.get());
 	public static final BoolSetting AUTO_TOTEM = BETTER_TOTEM.toggle("auto_totem", false).section("imtweakin.gui.section.auto_totem");
@@ -98,7 +100,7 @@ public final class Modules {
 
 	// 5
 	public static final Module HIT_COLOR = module("hit_color", Category.PVP_VISUALS).pvp().implemented();
-	public static final ColorSetting HIT_COLOR_COLOR = HIT_COLOR.color("color", 0xB2FF0000, true);
+	public static final ColorSetting HIT_COLOR_COLOR = HIT_COLOR.color("color", 0x4DFF0000, true);
 
 	// 6
 	public static final Module HELD_ITEMS = module("held_items", Category.PVP_VISUALS).implemented();
@@ -156,6 +158,21 @@ public final class Modules {
 	public static final VanillaOptionSetting POTION_VISUALS_DARKNESS = POTION_VISUALS.vanilla("darkness", options -> options.darknessEffectScale())
 		.activeWhen(() -> !Modules.POTION_VISUALS_HIDE_ALL.get());
 
+	// Extra: restyles the vanilla F3 + B entity hitboxes, like Block Outline does for blocks.
+	public static final Module BETTER_HITBOXES = module("better_hitboxes", Category.PVP_VISUALS).implemented();
+	public static final ColorSetting BETTER_HITBOXES_COLOR = BETTER_HITBOXES.color("color", 0xFFFFFFFF, true)
+		.activeWhen(() -> !Modules.BETTER_HITBOXES_RGB.get());
+	public static final SliderSetting BETTER_HITBOXES_THICKNESS = BETTER_HITBOXES.slider("thickness", 1.0, 0.25, 5.0, 0.25, ValueFormat.MULTIPLIER);
+	public static final BoolSetting BETTER_HITBOXES_RGB = BETTER_HITBOXES.toggle("rgb", false);
+	public static final SliderSetting BETTER_HITBOXES_RGB_SPEED = BETTER_HITBOXES.slider("rgb_speed", 1.0, 0.1, 5.0, 0.1, ValueFormat.MULTIPLIER)
+		.activeWhen(() -> Modules.BETTER_HITBOXES_RGB.get());
+	public static final BoolSetting BETTER_HITBOXES_LOOK = BETTER_HITBOXES.toggle("look_direction", true);
+	public static final ColorSetting BETTER_HITBOXES_LOOK_COLOR = BETTER_HITBOXES.color("look_direction_color", 0xFF0000FF, true)
+		.activeWhen(() -> Modules.BETTER_HITBOXES_LOOK.get());
+	public static final BoolSetting BETTER_HITBOXES_EYE_LINE = BETTER_HITBOXES.toggle("eye_line", true);
+	public static final ColorSetting BETTER_HITBOXES_EYE_LINE_COLOR = BETTER_HITBOXES.color("eye_line_color", 0xFFFF0000, true)
+		.activeWhen(() -> Modules.BETTER_HITBOXES_EYE_LINE.get());
+
 	// 10, 11, 17 and more: No Render (from Meteor). Pumpkin Blur, Powder Snow and End Crystals were merged into it.
 	public static final Module NO_RENDER = module("no_render", Category.PVP_VISUALS).pvp().implemented();
 	public static final SliderSetting PUMPKIN_BLUR_OPACITY = NO_RENDER.slider("pumpkin", 0.0, 0.0, 1.0, 0.01, ValueFormat.PERCENT_OR_OFF)
@@ -185,68 +202,66 @@ public final class Modules {
 
 	// 19
 	public static final Module ARMOR_HUD = module("armor_hud", Category.PVP_HUD).pvp().implemented();
-	public static final HudPosition ARMOR_HUD_POSITION = ARMOR_HUD.hud(1.0, 0.9);
+	public static final HudPosition ARMOR_HUD_POSITION = ARMOR_HUD.hud(Anchor.BOTTOM_RIGHT, 0, 0);
 	public static final ChoiceSetting<DurabilityDisplay> ARMOR_HUD_DISPLAY = ARMOR_HUD.choice("display", DurabilityDisplay.PERCENT);
 	public static final ChoiceSetting<HudLayout> ARMOR_HUD_LAYOUT = ARMOR_HUD.choice("layout", HudLayout.VERTICAL);
 
 	// 20
 	public static final Module HELD_ITEM_INFO = module("held_item_info", Category.PVP_HUD).pvp().implemented();
-	public static final HudPosition HELD_ITEM_INFO_POSITION = HELD_ITEM_INFO.hud(0.92, 1.0);
+	public static final HudPosition HELD_ITEM_INFO_POSITION = HELD_ITEM_INFO.hud(Anchor.BOTTOM_CENTER, 128, 0);
 	public static final BoolSetting HELD_ITEM_INFO_DURABILITY = HELD_ITEM_INFO.toggle("durability", true);
 	public static final BoolSetting HELD_ITEM_INFO_COUNT = HELD_ITEM_INFO.toggle("count", true);
 
 	// 21
 	public static final Module POTION_HUD = module("potion_hud", Category.PVP_HUD).pvp().implemented();
-	public static final HudPosition POTION_HUD_POSITION = POTION_HUD.hud(1.0, 0.28);
+	public static final HudPosition POTION_HUD_POSITION = POTION_HUD.hud(Anchor.TOP_RIGHT, 0, 0);
 	public static final SliderSetting POTION_HUD_WARNING_TIME = POTION_HUD.slider("warning_time", 5.0, 0.0, 30.0, 1.0, ValueFormat.SECONDS);
 	public static final BoolSetting POTION_HUD_WARNING_SOUND = POTION_HUD.toggle("warning_sound", true);
-	public static final BoolSetting POTION_HUD_HIDE_VANILLA = POTION_HUD.toggle("hide_vanilla", false);
+	public static final BoolSetting POTION_HUD_HIDE_VANILLA = POTION_HUD.toggle("hide_vanilla", true);
+	public static final BoolSetting POTION_HUD_COMPACT = POTION_HUD.toggle("compact", false);
 
 	// 22 is part of Better Totem, under PvP visuals
 
 	// 23
 	public static final Module PEARL_COOLDOWN = module("pearl_cooldown", Category.PVP_HUD).pvp().implemented();
-	public static final HudPosition PEARL_COOLDOWN_POSITION = PEARL_COOLDOWN.hud(0.5, 0.61);
+	public static final HudPosition PEARL_COOLDOWN_POSITION = PEARL_COOLDOWN.hud(Anchor.CENTER, -40, 28);
 	public static final ChoiceSetting<CooldownStyle> PEARL_COOLDOWN_STYLE = PEARL_COOLDOWN.choice("style", CooldownStyle.NUMBER);
 
 	// 24
 	public static final Module SHIELD_COOLDOWN = module("shield_cooldown", Category.PVP_HUD).pvp().implemented();
-	public static final HudPosition SHIELD_COOLDOWN_POSITION = SHIELD_COOLDOWN.hud(0.5, 0.72);
+	public static final HudPosition SHIELD_COOLDOWN_POSITION = SHIELD_COOLDOWN.hud(Anchor.CENTER, 40, 28);
 	public static final ChoiceSetting<CooldownStyle> SHIELD_COOLDOWN_STYLE = SHIELD_COOLDOWN.choice("style", CooldownStyle.NUMBER);
 
 	// 25
 	public static final Module ATTACK_COOLDOWN = module("attack_cooldown", Category.PVP_HUD).pvp().implemented();
-	public static final HudPosition ATTACK_COOLDOWN_POSITION = ATTACK_COOLDOWN.hud(0.5, 0.53);
+	public static final HudPosition ATTACK_COOLDOWN_POSITION = ATTACK_COOLDOWN.hud(Anchor.CENTER, 0, 14);
 	public static final ChoiceSetting<CooldownStyle> ATTACK_COOLDOWN_STYLE = ATTACK_COOLDOWN.choice("style", CooldownStyle.BAR);
 	public static final ColorSetting ATTACK_COOLDOWN_COLOR = ATTACK_COOLDOWN.color("color", Modules.DEFAULT_ACCENT, false);
 
 	// 26, 27 (the CPS counter is part of Keystrokes)
 	public static final Module KEYSTROKES = module("keystrokes", Category.PVP_HUD).implemented();
-	public static final HudPosition KEYSTROKES_POSITION = KEYSTROKES.hud(0.0, 0.3);
+	public static final HudPosition KEYSTROKES_POSITION = KEYSTROKES.hud(Anchor.MIDDLE_LEFT, 0, 48, 0.85);
 	public static final BoolSetting KEYSTROKES_MOUSE = KEYSTROKES.toggle("mouse", true);
 	public static final BoolSetting KEYSTROKES_SPACE = KEYSTROKES.toggle("space", true);
 	public static final BoolSetting KEYSTROKES_CPS = KEYSTROKES.toggle("cps", false);
 
 	// 28
 	public static final Module COMBO_REACH = module("combo_reach", Category.PVP_HUD).pvp().implemented();
-	public static final HudPosition COMBO_REACH_POSITION = COMBO_REACH.hud(1.0, 0.55);
+	public static final HudPosition COMBO_REACH_POSITION = COMBO_REACH.hud(Anchor.MIDDLE_RIGHT, 0, -48);
 	public static final BoolSetting COMBO_REACH_COMBO = COMBO_REACH.toggle("combo", true);
 	public static final BoolSetting COMBO_REACH_REACH = COMBO_REACH.toggle("reach", true);
 	public static final SliderSetting COMBO_REACH_RESET = COMBO_REACH.slider("reset_time", 3.0, 0.5, 10.0, 0.5, ValueFormat.SECONDS);
 
 	// 29
 	public static final Module TARGET_INFO = module("target_info", Category.PVP_HUD).pvp().implemented();
-	public static final HudPosition TARGET_INFO_POSITION = TARGET_INFO.hud(0.5, 0.18);
+	public static final HudPosition TARGET_INFO_POSITION = TARGET_INFO.hud(Anchor.TOP_CENTER, 0, 46);
 	public static final BoolSetting TARGET_INFO_ARMOR = TARGET_INFO.toggle("armor", true);
 	public static final SliderSetting TARGET_INFO_TIMEOUT = TARGET_INFO.slider("timeout", 5.0, 1.0, 30.0, 1.0, ValueFormat.SECONDS);
-
-	// 30
-	public static final Module HEALTH_INDICATORS = module("health_indicators", Category.PVP_HUD).implemented();
-	public static final ChoiceSetting<HealthTargets> HEALTH_INDICATORS_TARGETS = HEALTH_INDICATORS.choice("targets", HealthTargets.PLAYERS);
-	public static final ChoiceSetting<HealthStyle> HEALTH_INDICATORS_STYLE = HEALTH_INDICATORS.choice("style", HealthStyle.HEARTS);
-	public static final BoolSetting HEALTH_INDICATORS_LOOKING = HEALTH_INDICATORS.toggle("only_when_looking", true);
-	public static final SliderSetting HEALTH_INDICATORS_RANGE = HEALTH_INDICATORS.slider("range", 32.0, 4.0, 64.0, 1.0, ValueFormat.BLOCKS)
-		.activeWhen(() -> Modules.HEALTH_INDICATORS_LOOKING.get());
+	public static final BoolSetting TARGET_INFO_LOOKING = TARGET_INFO.toggle("show_when_looking", false);
+	public static final ChoiceSetting<HealthTargets> TARGET_INFO_TARGETS = TARGET_INFO.choice("targets", HealthTargets.PLAYERS)
+		.activeWhen(TARGET_INFO_LOOKING::get);
+	public static final SliderSetting TARGET_INFO_RANGE = TARGET_INFO.slider("range", 32.0, 4.0, 64.0, 1.0, ValueFormat.BLOCKS)
+		.activeWhen(TARGET_INFO_LOOKING::get);
 
 	// 31
 	public static final Module DURABILITY_WARNING = module("durability_warning", Category.PVP_HUD).pvp().implemented();
@@ -256,7 +271,7 @@ public final class Modules {
 
 	// 32
 	public static final Module PING_TPS = module("ping_tps", Category.PVP_HUD).implemented();
-	public static final HudPosition PING_TPS_POSITION = PING_TPS.hud(0.0, 0.0);
+	public static final HudPosition PING_TPS_POSITION = PING_TPS.hud(Anchor.TOP_LEFT, 0, 18);
 	public static final BoolSetting PING_TPS_PING = PING_TPS.toggle("ping", true);
 	public static final BoolSetting PING_TPS_TPS = PING_TPS.toggle("tps", true);
 
@@ -266,24 +281,24 @@ public final class Modules {
 
 	// 33
 	public static final Module COORDINATES = module("coordinates", Category.HUD).implemented();
-	public static final HudPosition COORDINATES_POSITION = COORDINATES.hud(0.0, 0.72);
+	public static final HudPosition COORDINATES_POSITION = COORDINATES.hud(Anchor.TOP_LEFT, 0, 78);
 	public static final BoolSetting COORDINATES_DIRECTION = COORDINATES.toggle("direction", true);
 	public static final BoolSetting COORDINATES_BIOME = COORDINATES.toggle("biome", false);
 	public static final BoolSetting COORDINATES_NETHER = COORDINATES.toggle("nether", true);
 
 	// 34
 	public static final Module FPS = module("fps", Category.HUD).implemented();
-	public static final HudPosition FPS_POSITION = FPS.hud(0.22, 0.0);
+	public static final HudPosition FPS_POSITION = FPS.hud(Anchor.TOP_LEFT, 0, 0);
 
 	// 35
 	public static final Module CLOCK = module("clock", Category.HUD).implemented();
-	public static final HudPosition CLOCK_POSITION = CLOCK.hud(0.75, 0.0);
+	public static final HudPosition CLOCK_POSITION = CLOCK.hud(Anchor.TOP_LEFT, 0, 48);
 	public static final BoolSetting CLOCK_DAY = CLOCK.toggle("day", true);
 	public static final ChoiceSetting<ClockFormat> CLOCK_FORMAT = CLOCK.choice("format", ClockFormat.TWENTY_FOUR_HOUR);
 
 	// 36
 	public static final Module SPEED = module("speed", Category.HUD).implemented();
-	public static final HudPosition SPEED_POSITION = SPEED.hud(0.0, 0.85);
+	public static final HudPosition SPEED_POSITION = SPEED.hud(Anchor.TOP_LEFT, 0, 128);
 	public static final ChoiceSetting<SpeedUnit> SPEED_UNIT = SPEED.choice("unit", SpeedUnit.BLOCKS_PER_SECOND);
 	public static final BoolSetting SPEED_VERTICAL = SPEED.toggle("vertical", false);
 
@@ -321,6 +336,31 @@ public final class Modules {
 	public static final BoolSetting BOSS_BARS_COMPACT = BOSS_BARS.toggle("compact", true);
 	public static final BoolSetting BOSS_BARS_STACK = BOSS_BARS.toggle("stack", true);
 	public static final ChoiceSetting<BossBarColour> BOSS_BARS_COLOUR = BOSS_BARS.choice("colour", BossBarColour.DEFAULT);
+
+	// Extra: Better Crosshair, set up like the crosshair editors of CS2 and Valorant but with fewer knobs
+	public static final Module BETTER_CROSSHAIR = module("better_crosshair", Category.HUD).implemented();
+	public static final ChoiceSetting<CrosshairShape> CROSSHAIR_SHAPE = BETTER_CROSSHAIR.choice("shape", CrosshairShape.CROSS);
+	public static final SliderSetting CROSSHAIR_SIZE = BETTER_CROSSHAIR.slider("size", 5.0, 1.0, 20.0, 0.5, ValueFormat.PIXELS);
+	public static final SliderSetting CROSSHAIR_THICKNESS = BETTER_CROSSHAIR.slider("thickness", 1.0, 0.5, 5.0, 0.5, ValueFormat.PIXELS)
+		.activeWhen(() -> !Modules.CROSSHAIR_SHAPE.is(CrosshairShape.DOT));
+	public static final SliderSetting CROSSHAIR_GAP = BETTER_CROSSHAIR.slider("gap", 1.0, 0.0, 10.0, 0.5, ValueFormat.PIXELS)
+		.activeWhen(() -> !Modules.CROSSHAIR_SHAPE.is(CrosshairShape.DOT));
+	public static final BoolSetting CROSSHAIR_DOT = BETTER_CROSSHAIR.toggle("center_dot", false)
+		.activeWhen(() -> !Modules.CROSSHAIR_SHAPE.is(CrosshairShape.DOT));
+	public static final ChoiceSetting<CrosshairColorMode> CROSSHAIR_COLOR_MODE = BETTER_CROSSHAIR.choice("color_mode", CrosshairColorMode.INVERT)
+		.section("imtweakin.gui.section.colors");
+	public static final ColorSetting CROSSHAIR_COLOR = BETTER_CROSSHAIR.color("color", 0xFFFFFFFF, true)
+		.activeWhen(() -> Modules.crosshairSolid() && !Modules.CROSSHAIR_RGB.get());
+	public static final BoolSetting CROSSHAIR_RGB = BETTER_CROSSHAIR.toggle("rgb", false).activeWhen(Modules::crosshairSolid);
+	public static final BoolSetting CROSSHAIR_OUTLINE = BETTER_CROSSHAIR.toggle("outline", false)
+		.section("imtweakin.gui.section.outline").activeWhen(Modules::crosshairSolid);
+	public static final SliderSetting CROSSHAIR_OUTLINE_THICKNESS = BETTER_CROSSHAIR.slider("outline_thickness", 1.0, 0.5, 3.0, 0.5, ValueFormat.PIXELS)
+		.activeWhen(Modules::crosshairOutline);
+	public static final ColorSetting CROSSHAIR_OUTLINE_COLOR = BETTER_CROSSHAIR.color("outline_color", 0xFF000000, true)
+		.activeWhen(() -> Modules.crosshairOutline() && !Modules.CROSSHAIR_OUTLINE_RGB.get());
+	public static final BoolSetting CROSSHAIR_OUTLINE_RGB = BETTER_CROSSHAIR.toggle("outline_rgb", false).activeWhen(Modules::crosshairOutline);
+	public static final SliderSetting CROSSHAIR_RGB_SPEED = BETTER_CROSSHAIR.slider("rgb_speed", 1.0, 0.1, 5.0, 0.1, ValueFormat.MULTIPLIER)
+		.activeWhen(() -> Modules.crosshairSolid() && Modules.CROSSHAIR_RGB.get() || Modules.crosshairOutline() && Modules.CROSSHAIR_OUTLINE_RGB.get());
 
 	// =====================================================================================================
 	// Camera
@@ -382,6 +422,26 @@ public final class Modules {
 	public static final Module ITEM_PHYSICS = module("item_physics", Category.CAMERA).implemented();
 	public static final SliderSetting ITEM_PHYSICS_SPIN = ITEM_PHYSICS.slider("spin", 1.0, 0.0, 2.0, 0.05, ValueFormat.PERCENT_OR_OFF);
 
+	// Ores glow in the dark; the vein outline only shows with Connected Textures on
+	public static final Module GLOWING_ORES = module("glowing_ores", Category.CAMERA).implemented();
+	public static final BoolSetting GLOWING_ORES_OUTLINE = GLOWING_ORES.toggle("vein_outline", true)
+		.activeWhen(() -> Modules.CONNECTED_TEXTURES.enabled());
+	public static final BoolSetting GLOWING_ORES_DEEPSLATE = GLOWING_ORES.toggle("deepslate", true);
+	public static final BoolSetting GLOWING_ORES_NETHER = GLOWING_ORES.toggle("nether", true);
+	public static final BoolSetting GLOWING_ORES_COAL = GLOWING_ORES.toggle("coal", true);
+	public static final BoolSetting GLOWING_ORES_SHEEN = GLOWING_ORES.toggle("sheen", true);
+	public static final SliderSetting GLOWING_ORES_LIGHT = GLOWING_ORES.slider("light", 7.0, 0.0, 15.0, 1.0, ValueFormat.INTEGER_OR_OFF);
+
+	public static final Module CONNECTED_TEXTURES = module("connected_textures", Category.CAMERA).implemented();
+	public static final BoolSetting CONNECTED_TEXTURES_GLASS = CONNECTED_TEXTURES.toggle("glass", true)
+		.activeWhen(() -> !Continuity.loaded());
+	public static final BoolSetting CONNECTED_TEXTURES_STAINED = CONNECTED_TEXTURES.toggle("stained_glass", true)
+		.activeWhen(() -> !Continuity.loaded());
+	public static final BoolSetting CONNECTED_TEXTURES_TINTED = CONNECTED_TEXTURES.toggle("tinted_glass", true)
+		.activeWhen(() -> !Continuity.loaded());
+	public static final BoolSetting CONNECTED_TEXTURES_PANES = CONNECTED_TEXTURES.toggle("panes", true)
+		.activeWhen(() -> !Continuity.loaded());
+
 	// =====================================================================================================
 	// Inventory & items
 	// =====================================================================================================
@@ -425,9 +485,6 @@ public final class Modules {
 	public static final ColorSetting DURABILITY_COLORS_SPECIAL_COLOR = DURABILITY_COLORS.color("special_color", 0xFFAA55FF, false);
 
 	// 55
-	public static final Module TOOLTIP_COSTS = module("tooltip_costs", Category.INVENTORY).implemented();
-	public static final BoolSetting TOOLTIP_COSTS_REPAIR = TOOLTIP_COSTS.toggle("repair_cost", true);
-	public static final BoolSetting TOOLTIP_COSTS_ENCHANT = TOOLTIP_COSTS.toggle("enchant_levels", true);
 
 	// 56
 	public static final Module TOOLTIP_INFO = module("tooltip_info", Category.INVENTORY).implemented();
@@ -438,7 +495,7 @@ public final class Modules {
 	public static final Module PICKUP_NOTIFICATIONS = module("pickup_notifications", Category.INVENTORY).implemented();
 	public static final SliderSetting PICKUP_NOTIFICATIONS_DURATION = PICKUP_NOTIFICATIONS.slider("duration", 3.0, 1.0, 10.0, 0.5, ValueFormat.SECONDS);
 	public static final SliderSetting PICKUP_NOTIFICATIONS_LINES = PICKUP_NOTIFICATIONS.slider("max_lines", 5.0, 1.0, 10.0, 1.0, ValueFormat.INTEGER);
-	public static final HudPosition PICKUP_NOTIFICATIONS_POSITION = PICKUP_NOTIFICATIONS.hud(1.0, 0.62);
+	public static final HudPosition PICKUP_NOTIFICATIONS_POSITION = PICKUP_NOTIFICATIONS.hud(Anchor.MIDDLE_RIGHT, 0, 16);
 
 	// 59
 	public static final Module CONTAINER_SEARCH = module("container_search", Category.INVENTORY).implemented();
@@ -447,14 +504,25 @@ public final class Modules {
 	public static final Module HOTBAR_SWAP = module("hotbar_swap", Category.INVENTORY).keys("key.imtweakin.hotbar_swap").implemented();
 	public static final ChoiceSetting<HotbarRow> HOTBAR_SWAP_ROW = HOTBAR_SWAP.choice("row", HotbarRow.CYCLE);
 
+	// JEI/NEI-style lookup: a search bar beside containers, recipes and other sources in a vanilla-style screen
+	public static final Module RECIPE_LOOKUP = module("recipe_lookup", Category.INVENTORY).implemented();
+
+	// Dark GUI textures, made from the vanilla ones at reload (see DarkMode)
+	public static final Module DARK_MODE = module("dark_mode", Category.INVENTORY).implemented();
+	public static final BoolSetting DARK_MODE_TEXT = DARK_MODE.toggle("light_text", true);
+	public static final BoolSetting DARK_MODE_RECIPE_BOOK = DARK_MODE.toggle("recipe_book", true);
+	public static final BoolSetting DARK_MODE_ADVANCEMENTS = DARK_MODE.toggle("advancements", true);
+	public static final BoolSetting DARK_MODE_TOASTS = DARK_MODE.toggle("toasts", true);
+
 	// =====================================================================================================
 	// Survival
 	// =====================================================================================================
 
-	// 61 (vanilla settings)
+	// 61 (vanilla settings + optional instant-stop toggle disabled by Vanilla preset)
 	public static final Module TOGGLE_SPRINT = module("toggle_sprint", Category.SURVIVAL).keys("key.sprint", "key.sneak").vanillaOnly();
 	public static final VanillaOptionSetting TOGGLE_SPRINT_SPRINT = TOGGLE_SPRINT.vanilla("sprint", options -> options.toggleSprint());
 	public static final VanillaOptionSetting TOGGLE_SPRINT_SNEAK = TOGGLE_SPRINT.vanilla("sneak", options -> options.toggleCrouch());
+	public static final BoolSetting TOGGLE_SPRINT_INSTANT_STOP = TOGGLE_SPRINT.toggle("instant_stop", true);
 
 	// 62
 	public static final Module AUTO_RECONNECT = module("auto_reconnect", Category.SURVIVAL).implemented();
@@ -485,7 +553,8 @@ public final class Modules {
 
 	// 65
 	public static final Module BLOCK_OUTLINE = module("block_outline", Category.SURVIVAL).implemented();
-	public static final ColorSetting BLOCK_OUTLINE_COLOR = BLOCK_OUTLINE.color("color", 0x66000000, true);
+	public static final ColorSetting BLOCK_OUTLINE_COLOR = BLOCK_OUTLINE.color("color", 0x66000000, true)
+		.activeWhen(() -> !Modules.BLOCK_OUTLINE_RGB.get());
 	public static final SliderSetting BLOCK_OUTLINE_THICKNESS = BLOCK_OUTLINE.slider("thickness", 1.0, 0.5, 5.0, 0.25, ValueFormat.MULTIPLIER);
 	public static final BoolSetting BLOCK_OUTLINE_RGB = BLOCK_OUTLINE.toggle("rgb", false);
 	public static final SliderSetting BLOCK_OUTLINE_RGB_SPEED = BLOCK_OUTLINE.slider("rgb_speed", 1.0, 0.1, 5.0, 0.1, ValueFormat.MULTIPLIER)
@@ -530,6 +599,7 @@ public final class Modules {
 	public static final SliderSetting CHAT_TWEAKS_HISTORY = CHAT_TWEAKS.slider("history", 500.0, 100.0, 2000.0, 100.0, ValueFormat.INTEGER);
 	public static final BoolSetting CHAT_TWEAKS_STACK = CHAT_TWEAKS.toggle("stack_repeats", true);
 	public static final BoolSetting CHAT_TWEAKS_COPY = CHAT_TWEAKS.toggle("copy_on_click", true);
+	public static final BoolSetting CHAT_TWEAKS_HEADS = CHAT_TWEAKS.toggle("player_heads", true);
 	public static final BoolSetting CHAT_TWEAKS_COORDINATES = CHAT_TWEAKS.toggle("tab_coordinates", true);
 	public static final VanillaOptionSetting CHAT_TWEAKS_PERSISTENT = CHAT_TWEAKS.vanilla("persistent", options -> options.saveChatDrafts());
 	public static final ColorSetting CHAT_TWEAKS_BACKGROUND = CHAT_TWEAKS.color("background", 0xFF000000, false)
@@ -606,7 +676,7 @@ public final class Modules {
 	public static final ChoiceSetting<ClickerButton> AUTOCLICKER_BUTTON = AUTOCLICKER.choice("button", ClickerButton.LEFT);
 	public static final SliderSetting AUTOCLICKER_CPS = AUTOCLICKER.slider("cps", 10.0, 1.0, 20.0, 1.0, ValueFormat.INTEGER)
 		.activeWhen(() -> Modules.AUTOCLICKER_MODE.is(ClickerMode.FIXED_CPS));
-	public static final HudPosition AUTOCLICKER_POSITION = AUTOCLICKER.hud(0.5, 0.04);
+	public static final HudPosition AUTOCLICKER_POSITION = AUTOCLICKER.hud(Anchor.TOP_CENTER, 0, 26);
 
 	public static final Module AUTO_REPLENISH = module("auto_replenish", Category.AUTOMATION).implemented();
 	public static final SliderSetting AUTO_REPLENISH_THRESHOLD = AUTO_REPLENISH.slider("threshold", 8.0, 1.0, 63.0, 1.0, ValueFormat.INTEGER);
@@ -640,16 +710,33 @@ public final class Modules {
 
 	public static final Module INTERFACE = module("interface", Category.GENERAL).settingsOnly();
 	public static final ColorSetting INTERFACE_ACCENT = INTERFACE.color("accent", DEFAULT_ACCENT, false);
-	public static final BoolSetting INTERFACE_HUD_BACKGROUND = INTERFACE.toggle("hud_background", true);
-	public static final SliderSetting INTERFACE_HUD_OPACITY = INTERFACE.slider("hud_opacity", 0.55, 0.1, 1.0, 0.05, ValueFormat.PERCENT)
-		.activeWhen(INTERFACE_HUD_BACKGROUND::get);
+	public static final ChoiceSetting<HudStyle> INTERFACE_HUD_STYLE = INTERFACE.choice("hud_style", HudStyle.GLASS);
+	public static final BoolSetting INTERFACE_HUD_BACKGROUND = INTERFACE.toggle("hud_background", true).hidden();
+	public static final SliderSetting INTERFACE_HUD_OPACITY = INTERFACE.slider("hud_opacity", 0.60, 0.15, 1.0, 0.05, ValueFormat.PERCENT)
+		.activeWhen(() -> !INTERFACE_HUD_STYLE.is(HudStyle.PLAIN));
+	public static final SliderSetting INTERFACE_HUD_SCALE = INTERFACE.slider("hud_scale", 0.90, 0.5, 1.5, 0.05, ValueFormat.PERCENT);
+	public static final SliderSetting INTERFACE_HUD_MARGIN = INTERFACE.slider("hud_margin", 6.0, 0.0, 24.0, 1.0, ValueFormat.INTEGER);
+	public static final BoolSetting INTERFACE_HUD_SHADOW = INTERFACE.toggle("hud_shadow", true);
+	public static final BoolSetting INTERFACE_HUD_AUTO_HIDE = INTERFACE.toggle("hud_auto_hide", true);
 	public static final BoolSetting INTERFACE_TITLE_BUTTON = INTERFACE.toggle("title_button", true);
 	public static final BoolSetting INTERFACE_PAUSE_BUTTON = INTERFACE.toggle("pause_button", true);
 	public static final BoolSetting INTERFACE_ANIMATIONS = INTERFACE.toggle("animations", true);
+	public static final BoolSetting INTERFACE_SERVER_COMPAT = INTERFACE.toggle("server_compat", false)
+		.section("imtweakin.gui.section.server_compat");
+	public static final SliderSetting INTERFACE_CLICK_DELAY = INTERFACE.slider("click_delay", 2.0, 1.0, 5.0, 1.0, ValueFormat.TICKS)
+		.activeWhen(INTERFACE_SERVER_COMPAT::get);
 	/** Set once the menu has been opened, so the "press Right Shift" hint stops showing. */
 	public static final BoolSetting INTERFACE_MENU_OPENED = INTERFACE.toggle("menu_opened", false).hidden();
 
 	private Modules() {
+	}
+
+	private static boolean crosshairSolid() {
+		return CROSSHAIR_COLOR_MODE.is(CrosshairColorMode.SOLID);
+	}
+
+	private static boolean crosshairOutline() {
+		return crosshairSolid() && CROSSHAIR_OUTLINE.get();
 	}
 
 	private static boolean smartAutoTotem() {

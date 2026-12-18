@@ -1,5 +1,7 @@
 package dev.yotgun.imtweakin.client.feature;
 
+import dev.yotgun.imtweakin.client.feature.inventory.ClickPacer;
+import dev.yotgun.imtweakin.client.feature.inventory.SlotLocks;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
@@ -65,14 +67,19 @@ public final class InventoryUse {
 			}
 		}
 
-		if (player.containerMenu != player.inventoryMenu) {
+		if (player.containerMenu != player.inventoryMenu || SlotLocks.blocksMove(selected)) {
+			return false;
+		}
+
+		// In Server Compatibility mode, avoid silent main-inventory SWAP packets while moving/sprinting.
+		if (!ClickPacer.canBackgroundInventoryClick(player)) {
 			return false;
 		}
 
 		// Inventory menu slots 9-35 are the main inventory, in the same order as the inventory itself.
 		int containerId = player.inventoryMenu.containerId;
 		for (int slot = HOTBAR_SIZE; slot < MAIN_INVENTORY_END; slot++) {
-			if (wanted.test(inventory.getItem(slot))) {
+			if (!SlotLocks.blocksMove(slot) && wanted.test(inventory.getItem(slot))) {
 				minecraft.gameMode.handleContainerInput(containerId, slot, selected, ContainerInput.SWAP, player);
 				boolean result = action.apply(InteractionHand.MAIN_HAND);
 				minecraft.gameMode.handleContainerInput(containerId, slot, selected, ContainerInput.SWAP, player);

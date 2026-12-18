@@ -69,8 +69,12 @@ public final class TooltipPreviews {
 			return false;
 		}
 
-		if (Modules.MAP_PREVIEW.enabled() && Modules.MAP_PREVIEW_SHIFT.get() && stack.has(DataComponents.MAP_ID)) {
-			return true;
+		if (Modules.MAP_PREVIEW.enabled() && Modules.MAP_PREVIEW_SHIFT.get()) {
+			MapId id = stack.get(DataComponents.MAP_ID);
+			Minecraft minecraft = Minecraft.getInstance();
+			if (id != null && minecraft.level != null && MapItem.getSavedData(id, minecraft.level) != null) {
+				return true;
+			}
 		}
 
 		return Modules.SHULKER_PREVIEW.enabled() && Modules.SHULKER_PREVIEW_SHIFT.get() && items(stack) != null;
@@ -86,7 +90,7 @@ public final class TooltipPreviews {
 			return null;
 		}
 
-		int columns = items.size() <= 5 ? items.size() : 9;
+		int columns = items.size() <= 5 ? items.size() : items.size() == 9 ? 3 : 9;
 		int rows = (items.size() + columns - 1) / columns;
 		int tint = -1;
 		if (stack.getItem() instanceof BlockItem block && block.getBlock() instanceof ShulkerBoxBlock shulker && shulker.getColor() != null) {
@@ -143,8 +147,8 @@ public final class TooltipPreviews {
 		public void extractImage(final Font font, final int x, final int y, final int w, final int h, final GuiGraphicsExtractor graphics) {
 			int columns = this.data.columns();
 			for (int row = 0; row < this.data.rows(); row++) {
-				// The slot grid of the shulker box screen starts at (7, 17) with 18 pixel slots.
-				graphics.blit(GuiPipeline.TEXTURED, SHULKER_TEXTURE, x, y + row * 18, 7.0F, 17.0F + row * 18, columns * 18, 18, 256, 256, this.data.tint());
+				// The slot grid of shulker_box.png has 3 rows starting at (7, 17); wrap with % 3 so >27-slot containers never sample invalid UVs.
+				graphics.blit(GuiPipeline.TEXTURED, SHULKER_TEXTURE, x, y + row * 18, 7.0F, 17.0F + (row % 3) * 18, columns * 18, 18, 256, 256, this.data.tint());
 			}
 
 			List<ItemStack> items = this.data.items();

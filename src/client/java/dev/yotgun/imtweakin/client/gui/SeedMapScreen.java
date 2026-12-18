@@ -881,7 +881,7 @@ public final class SeedMapScreen extends Screen {
 	private void copyCoordinates() {
 		if (this.selected != null) {
 			BlockPos pos = this.selected.pos();
-			this.minecraft.keyboardHandler.setClipboard(pos.getX() + " " + pos.getY() + " " + pos.getZ());
+			this.minecraft.keyboardHandler.setClipboard(pos.getX() + " " + pos.getZ());
 			this.copiedUntil = Util.getMillis() + 1500L;
 		}
 	}

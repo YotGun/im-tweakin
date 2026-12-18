@@ -1,9 +1,12 @@
 package dev.yotgun.imtweakin.client.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
+import dev.yotgun.imtweakin.client.config.Choices.HudStyle;
 import dev.yotgun.imtweakin.client.config.ConfigManager;
 import dev.yotgun.imtweakin.client.config.HudPosition;
 import dev.yotgun.imtweakin.client.config.Module;
+import dev.yotgun.imtweakin.client.config.Modules;
 import dev.yotgun.imtweakin.client.gui.ui.Anim;
 import dev.yotgun.imtweakin.client.gui.ui.ButtonWidget;
 import dev.yotgun.imtweakin.client.gui.ui.Draw;
@@ -27,31 +30,32 @@ import net.minecraft.util.Util;
 import org.jspecify.annotations.Nullable;
 
 /**
- * #41: the HUD editor. Drag elements to move them, scroll over one to resize it, right-click to put it back.
- * Elements snap to the screen's edges and centre and to each other, with guide lines showing what they line up
- * with. The Elements list turns HUD elements on and off without leaving the editor.
- *
- * <p>In a world the game stays visible behind the editor, so elements can be placed against the real view.
+ * #41: the HUD editor. Drag elements to move them, scroll over one to resize it, click to select and nudge with
+ * arrow keys (Shift for 5px), R to reset, Delete/H to hide, right-click to reset. Displays faint vanilla HUD
+ * exclusion zones (Hotbar, Boss Bars, Chat, Scoreboard) and snaps to the safe screen margin and hotbar edges.
  */
 public final class HudEditorScreen extends Screen {
-	private static final int SNAP = 4;
+	private static final int SNAP = 5;
 	private static final double SCALE_STEP = 0.1;
-	private static final int DRAWER_W = 148;
+	private static final int DRAWER_W = 152;
 	private static final int ROW_H = 20;
 	private static final long SCALE_CHIP_MS = 900L;
 	private static final int DOCK_PAD = 5;
 	private static final int DOCK_H = DOCK_PAD + ButtonWidget.HEIGHT + 6 + 11 + DOCK_PAD;
 	private static final int BUTTON_GAP = 4;
-	private static final int HINT_GAP = 10;
+	private static final int HINT_GAP = 8;
 
 	private final @Nullable Screen lastScreen;
 	private final @Nullable Module focus;
 	private final List<Placed> placed = new ArrayList<>();
 	private final List<ElementRow> rows = new ArrayList<>();
 	private final Anim drawerOpen = new Anim(16.0F);
+	private final Anim dockYAnim = new Anim(14.0F);
+	private final Anim dockAlpha = new Anim(16.0F, 1.0F);
 	private boolean drawer;
 	private int drawerScroll;
 	private @Nullable Placed dragging;
+	private @Nullable HudModule selected;
 	private double grabX;
 	private double grabY;
 	private @Nullable Float guideX;
@@ -64,6 +68,7 @@ public final class HudEditorScreen extends Screen {
 	private ScreenRectangle toolbar = ScreenRectangle.empty();
 	private int dockW;
 	private boolean dockAtBottom;
+	private boolean dockInitialized;
 
 	public HudEditorScreen(final @Nullable Screen lastScreen, final @Nullable Module focus) {
 		super(Component.translatable("imtweakin.gui.hud_layout"));
@@ -85,6 +90,12 @@ public final class HudEditorScreen extends Screen {
 
 		ButtonWidget elements = new ButtonWidget(Component.translatable("imtweakin.gui.hud_layout.elements"), ButtonWidget.Style.GHOST,
 			() -> this.drawer = !this.drawer).glyph(Glyph.EYE);
+		ButtonWidget styleBtn = new ButtonWidget(styleButtonLabel(), ButtonWidget.Style.GHOST, () -> {
+			HudStyle[] values = HudStyle.values();
+			HudStyle next = values[(Modules.INTERFACE_HUD_STYLE.get().ordinal() + 1) % values.length];
+			Modules.INTERFACE_HUD_STYLE.set(next);
+			this.rebuildWidgets();
+		});
 		ButtonWidget reset = new ButtonWidget(Component.translatable("imtweakin.gui.hud_layout.reset_all"), ButtonWidget.Style.GHOST, () -> {
 			for (HudModule element : HudManager.elements()) {
 				element.position().reset();
@@ -92,17 +103,22 @@ public final class HudEditorScreen extends Screen {
 		}).glyph(Glyph.RESET).confirm(Component.translatable("imtweakin.gui.confirm"));
 		ButtonWidget done = new ButtonWidget(Component.translatable("gui.done"), ButtonWidget.Style.PRIMARY, this::onClose).glyph(Glyph.CHECK);
 		this.buttons.clear();
-		this.buttons.addAll(List.of(elements, reset, done));
+		this.buttons.addAll(List.of(elements, styleBtn, reset, done));
 		this.buttons.forEach(this::addRenderableWidget);
 		this.dockW = Math.max(this.buttonsWidth(), this.hintsWidth()) + DOCK_PAD * 2;
 		this.layoutElements();
-		this.placeDock(this.overlap(true) < this.overlap(false));
+		this.dockInitialized = false;
+		this.placeDock(this.overlap(true) < this.overlap(false), true);
 
 		for (HudModule element : HudManager.elements()) {
 			ElementRow row = new ElementRow(element);
 			this.rows.add(row);
 			this.addWidget(row);
 		}
+	}
+
+	private static Component styleButtonLabel() {
+		return Component.translatable("imtweakin.choice." + Modules.INTERFACE_HUD_STYLE.get().name().toLowerCase(java.util.Locale.ROOT));
 	}
 
 	// ---- Geometry ----
@@ -116,11 +132,25 @@ public final class HudEditorScreen extends Screen {
 		return total;
 	}
 
-	/** Puts the dock at the top or bottom edge and its buttons in it. */
-	private void placeDock(final boolean bottom) {
+	private int targetDockY(final boolean bottom) {
+		return bottom ? this.height - DOCK_H - 6 : 6;
+	}
+
+	/** Sets the dock target edge (top or bottom) and smoothly eases its vertical position. */
+	private void placeDock(final boolean bottom, final boolean snap) {
 		this.dockAtBottom = bottom;
+		int targetY = this.targetDockY(bottom);
+		if (snap || !this.dockInitialized) {
+			this.dockYAnim.set(targetY);
+			this.dockInitialized = true;
+		} else {
+			this.dockYAnim.target(targetY);
+		}
+		this.applyDockPosition(Math.round(this.dockYAnim.peek()));
+	}
+
+	private void applyDockPosition(final int y) {
 		int x = (this.width - this.dockW) / 2;
-		int y = bottom ? this.height - DOCK_H - 6 : 6;
 		this.toolbar = new ScreenRectangle(x, y, this.dockW, DOCK_H);
 		int buttonX = x + (this.dockW - this.buttonsWidth()) / 2;
 		for (ButtonWidget button : this.buttons) {
@@ -132,7 +162,7 @@ public final class HudEditorScreen extends Screen {
 	/** How much of the HUD the dock would cover at the top or bottom edge. */
 	private int overlap(final boolean bottom) {
 		int x = (this.width - this.dockW) / 2;
-		int y = bottom ? this.height - DOCK_H - 6 : 6;
+		int y = this.targetDockY(bottom);
 		int total = 0;
 		for (Placed element : this.placed) {
 			Bounds b = element.bounds;
@@ -146,22 +176,36 @@ public final class HudEditorScreen extends Screen {
 		return total;
 	}
 
-	/**
-	 * Moves the dock to the other edge when that covers less of the HUD. Never while dragging or while the pointer
-	 * is on the dock, so it doesn't jump away from under the mouse.
-	 */
 	private void updateDock(final int mouseX, final int mouseY) {
-		if (this.dragging != null || this.toolbar.containsPoint(mouseX, mouseY)) {
-			return;
+		if (this.dragging != null) {
+			// Immediately glide the dock to the opposite edge whenever a dragged element approaches it,
+			// so nothing ever blocks placing HUD elements at the very top or bottom of the screen.
+			// Tests the dock's resting place at each edge, not its animated position: while it glides across, the
+			// moving rectangle would otherwise hit the element again and send it straight back.
+			if (this.intersects(this.dragging.bounds, this.dockZone(this.dockAtBottom))
+				&& !this.intersects(this.dragging.bounds, this.dockZone(!this.dockAtBottom))) {
+				this.placeDock(!this.dockAtBottom, false);
+			}
+		} else if (!this.toolbar.containsPoint(mouseX, mouseY)) {
+			if (this.overlap(!this.dockAtBottom) < this.overlap(this.dockAtBottom)) {
+				this.placeDock(!this.dockAtBottom, false);
+			}
 		}
 
-		if (this.overlap(!this.dockAtBottom) < this.overlap(this.dockAtBottom)) {
-			this.placeDock(!this.dockAtBottom);
-		}
+		this.dockYAnim.target(this.targetDockY(this.dockAtBottom));
+		this.applyDockPosition(Math.round(this.dockYAnim.get()));
+	}
+
+	/** The area the dock covers when resting at the top or bottom edge, with a little room around it. */
+	private ScreenRectangle dockZone(final boolean bottom) {
+		int pad = 10;
+		int x = (this.width - this.dockW) / 2;
+		return new ScreenRectangle(x - pad, this.targetDockY(bottom) - pad, this.dockW + pad * 2, DOCK_H + pad * 2);
 	}
 
 	private int drawerX() {
-		return Math.round(6 - (DRAWER_W + 10) * (1.0F - Anim.ease(this.drawerOpen.peek())));
+		// No double-easing: drawerOpen is already an exponential Anim.
+		return Math.round(6 - (DRAWER_W + 10) * (1.0F - this.drawerOpen.peek()));
 	}
 
 	private ScreenRectangle drawerRect() {
@@ -204,6 +248,10 @@ public final class HudEditorScreen extends Screen {
 		int mouseX = graphics.mouseX();
 		int mouseY = graphics.mouseY();
 		this.updateDock(mouseX, mouseY);
+
+		// Faint vanilla exclusion zones (Hotbar, Boss Bars, Chat, Scoreboard) so players can avoid collisions.
+		this.drawExclusionZones(graphics);
+
 		boolean overUi = this.overDrawer(mouseX, mouseY) || this.toolbar.containsPoint(mouseX, mouseY);
 		Placed hovered = this.dragging != null ? this.dragging : overUi ? null : this.elementAt(mouseX, mouseY);
 		HudModule highlighted = hovered != null ? hovered.element : this.hoveredRowElement(mouseX, mouseY);
@@ -212,12 +260,12 @@ public final class HudEditorScreen extends Screen {
 		if (this.dragging != null) {
 			if (this.guideX != null) {
 				int gx = Math.round(this.guideX);
-				graphics.fill(gx, 0, gx + 1, this.height, Theme.fade(accent, 0.8F));
+				graphics.fill(gx, 0, gx + 1, this.height, Theme.fade(accent, 0.85F));
 			}
 
 			if (this.guideY != null) {
 				int gy = Math.round(this.guideY);
-				graphics.fill(0, gy, this.width, gy + 1, Theme.fade(accent, 0.8F));
+				graphics.fill(0, gy, this.width, gy + 1, Theme.fade(accent, 0.85F));
 			}
 		}
 
@@ -225,6 +273,10 @@ public final class HudEditorScreen extends Screen {
 		float focusPulse = 0.0F;
 		if (this.focus != null && now - this.openedAt < 2200L) {
 			focusPulse = 0.5F + 0.5F * (float) Math.sin((now - this.openedAt) / 140.0);
+		}
+
+		if (Theme.hudStyle() == HudStyle.UNIFIED) {
+			HudManager.drawUnifiedBar(graphics, this.minecraft, true);
 		}
 
 		for (Placed element : this.placed) {
@@ -238,7 +290,7 @@ public final class HudEditorScreen extends Screen {
 			}
 
 			HudManager.draw(graphics, element.element, bounds);
-			boolean active = element.element == highlighted;
+			boolean active = element.element == highlighted || element.element == this.selected;
 			boolean focused = this.focus != null && element.element.module() == this.focus && focusPulse > 0.0F;
 			int outline = active ? accent : focused ? Theme.fade(accent, focusPulse) : 0x40FFFFFF;
 			Draw.outline(graphics, bx - 2, by - 2, bw + 4, bh + 4, outline, 2);
@@ -253,15 +305,44 @@ public final class HudEditorScreen extends Screen {
 
 		this.drawDrawer(graphics, mouseX, mouseY);
 
-		// Fade the dock while something is dragged over it, so the element stays visible.
+		// Smoothly fade the dock while something is dragged over it, so the element stays visible.
 		boolean under = this.dragging != null && this.intersects(this.dragging.bounds, this.toolbar);
-		float alpha = under ? 0.25F : 1.0F;
+		this.dockAlpha.target(under ? 0.25F : 1.0F);
+		float alpha = this.dockAlpha.get();
 		Draw.round(graphics, this.toolbar.left(), this.toolbar.top(), this.toolbar.width(), this.toolbar.height(), Theme.fade(Theme.PANEL, 0.94F * alpha), 4);
 		Draw.outline(graphics, this.toolbar.left(), this.toolbar.top(), this.toolbar.width(), this.toolbar.height(), Theme.fade(Theme.HAIRLINE, alpha), 4);
-		if (!under) {
+		if (alpha > 0.45F) {
 			super.extractRenderState(graphics);
 			this.drawHints(graphics);
 		}
+	}
+
+	/** Draws faint wireframe guides for vanilla HUD regions (Hotbar, Boss Bar, Chat, Scoreboard). */
+	private void drawExclusionZones(final GuiGraphicsExtractor graphics) {
+		int fill = 0x0CFFFFFF;
+		int border = 0x22FFFFFF;
+		int labelColor = 0x55EEF0F3;
+		int midX = this.width / 2;
+
+		// Hotbar + health/food/XP area
+		this.zone(graphics, midX - 91, this.height - 40, 182, 40, Component.literal("Hotbar"), fill, border, labelColor);
+		// Boss Bar zone
+		this.zone(graphics, midX - 91, 4, 182, 20, Component.literal("Boss Bar"), fill, border, labelColor);
+		// Chat zone
+		int chatW = Math.min(200, Math.max(120, this.width / 3));
+		this.zone(graphics, 4, this.height - 108, chatW, 64, Component.literal("Chat"), fill, border, labelColor);
+		// Safe screen margin guide
+		int m = Theme.hudMargin();
+		if (m > 0) {
+			Draw.outline(graphics, m, m, Math.max(2, this.width - m * 2), Math.max(2, this.height - m * 2), 0x16FFFFFF, 0);
+		}
+	}
+
+	private void zone(final GuiGraphicsExtractor graphics, final int x, final int y, final int w, final int h,
+		final Component label, final int fill, final int border, final int labelColor) {
+		Draw.round(graphics, x, y, w, h, fill, 2);
+		Draw.outline(graphics, x, y, w, h, border, 2);
+		Draw.centered(graphics, this.font, label, x + w / 2, y + (h - 8) / 2, labelColor);
 	}
 
 	private boolean intersects(final Bounds b, final ScreenRectangle rect) {
@@ -320,6 +401,7 @@ public final class HudEditorScreen extends Screen {
 	private static final Component[][] HINTS = {
 		{Component.translatable("imtweakin.gui.hud_layout.key.drag"), Component.translatable("imtweakin.gui.hud_layout.move")},
 		{Component.translatable("imtweakin.gui.hud_layout.key.scroll"), Component.translatable("imtweakin.gui.hud_layout.resize")},
+		{Component.translatable("imtweakin.gui.hud_layout.key.arrows"), Component.translatable("imtweakin.gui.hud_layout.nudge")},
 		{Component.translatable("imtweakin.gui.hud_layout.key.right_click"), Component.translatable("imtweakin.gui.hud_layout.reset")}
 	};
 
@@ -332,10 +414,9 @@ public final class HudEditorScreen extends Screen {
 		return Math.max(total, this.font.width(Component.translatable("imtweakin.gui.hud_layout.empty")));
 	}
 
-	/** The shortcuts as small key caps under the buttons, or what to do first when the HUD is empty. */
 	private void drawHints(final GuiGraphicsExtractor graphics) {
 		int y = this.toolbar.top() + DOCK_PAD + ButtonWidget.HEIGHT + 6;
-		if (this.placed.isEmpty()) {
+		if (this.placed.isEmpty() && Theme.hudStyle() != HudStyle.UNIFIED) {
 			Draw.centered(graphics, this.font, Component.translatable("imtweakin.gui.hud_layout.empty"), this.toolbar.left() + this.dockW / 2, y + 1, Theme.TEXT_MUTED);
 			return;
 		}
@@ -385,9 +466,11 @@ public final class HudEditorScreen extends Screen {
 		this.layoutElements();
 		Placed element = this.elementAt(event.x(), event.y());
 		if (element == null) {
+			this.selected = null;
 			return false;
 		}
 
+		this.selected = element.element;
 		if (event.isRightMouse()) {
 			element.element.position().reset();
 			return true;
@@ -410,11 +493,10 @@ public final class HudEditorScreen extends Screen {
 		}
 
 		Bounds bounds = this.dragging.bounds;
-		double freeX = this.width - bounds.w();
-		double freeY = this.height - bounds.h();
-		double left = this.snap(event.x() - this.grabX, bounds.w(), this.width, true);
-		double top = this.snap(event.y() - this.grabY, bounds.h(), this.height, false);
-		this.dragging.element.position().set(freeX <= 0.0 ? 0.0 : left / freeX, freeY <= 0.0 ? 0.0 : top / freeY);
+		int margin = Theme.hudMargin();
+		double left = this.snap(event.x() - this.grabX, bounds.w(), this.width, margin, true);
+		double top = this.snap(event.y() - this.grabY, bounds.h(), this.height, margin, false);
+		this.dragging.element.position().setFromScreen(left, top, bounds.w(), bounds.h(), this.width, this.height, margin);
 		return true;
 	}
 
@@ -458,6 +540,36 @@ public final class HudEditorScreen extends Screen {
 			return true;
 		}
 
+		if (this.selected != null) {
+			int step = event.hasShiftDown() ? 5 : 1;
+			int key = event.key();
+			if (key == InputConstants.KEY_LEFT) {
+				this.selected.position().nudge(-step, 0);
+				return true;
+			}
+			if (key == InputConstants.KEY_RIGHT) {
+				this.selected.position().nudge(step, 0);
+				return true;
+			}
+			if (key == InputConstants.KEY_UP) {
+				this.selected.position().nudge(0, -step);
+				return true;
+			}
+			if (key == InputConstants.KEY_DOWN) {
+				this.selected.position().nudge(0, step);
+				return true;
+			}
+			if (key == InputConstants.KEY_R) {
+				this.selected.position().reset();
+				return true;
+			}
+			if (key == InputConstants.KEY_DELETE || key == InputConstants.KEY_H) {
+				this.selected.setShown(false);
+				this.selected = null;
+				return true;
+			}
+		}
+
 		return super.keyPressed(event);
 	}
 
@@ -468,11 +580,21 @@ public final class HudEditorScreen extends Screen {
 	}
 
 	/**
-	 * Snaps the element's start, centre or end to the screen's edges and centre, or to another element's edges
-	 * and centre, when within a few pixels, and remembers the line it snapped to so it can be drawn.
+	 * Snaps the element's start, centre or end to the safe screen margin, screen centre, hotbar edges,
+	 * or to another element's edges/centre when within a few pixels.
 	 */
-	private double snap(final double start, final double size, final int screen, final boolean horizontal) {
-		List<Double> lines = new ArrayList<>(List.of(0.0, screen / 2.0, (double) screen));
+	private double snap(final double start, final double size, final int screen, final int margin, final boolean horizontal) {
+		List<Double> lines = new ArrayList<>();
+		lines.add((double) margin);
+		lines.add(screen / 2.0);
+		lines.add((double) (screen - margin));
+		if (horizontal) {
+			lines.add(screen / 2.0 - 91.0);
+			lines.add(screen / 2.0 + 91.0);
+		} else {
+			lines.add((double) (screen - 22));
+		}
+
 		for (Placed other : this.placed) {
 			if (this.dragging != null && other.element == this.dragging.element) {
 				continue;
@@ -484,6 +606,9 @@ public final class HudEditorScreen extends Screen {
 			lines.add(from);
 			lines.add(from + length / 2.0);
 			lines.add(from + length);
+			// Also snap with a tidy 4px gap next to sibling elements.
+			lines.add(from - 4.0);
+			lines.add(from + length + 4.0);
 		}
 
 		double best = SNAP;
@@ -500,9 +625,7 @@ public final class HudEditorScreen extends Screen {
 			}
 		}
 
-		// Screen edges need no guide line: the edge itself shows it.
-		boolean edge = guide != null && (guide <= 0.0 || guide >= screen);
-		Float guideLine = guide == null || edge ? null : guide.floatValue();
+		Float guideLine = guide == null ? null : guide.floatValue();
 		if (horizontal) {
 			this.guideX = guideLine;
 		} else {
@@ -510,20 +633,26 @@ public final class HudEditorScreen extends Screen {
 		}
 
 		double result = snapped != null ? snapped : start;
-		return Math.clamp(result, 0.0, Math.max(0.0, screen - size));
+		return Math.clamp(result, margin, Math.max(margin, screen - margin - size));
 	}
 
 	private void layoutElements() {
 		this.placed.clear();
+		boolean unified = Theme.hudStyle() == HudStyle.UNIFIED;
 		for (HudModule element : HudManager.elements()) {
-			if (element.shown()) {
-				Bounds bounds = HudManager.layout(element, this.width, this.height, true);
-				if (bounds != null) {
-					Placed entry = new Placed(element, bounds);
-					this.placed.add(entry);
-					if (this.dragging != null && this.dragging.element == element) {
-						this.dragging = entry;
-					}
+			if (!element.shown()) {
+				continue;
+			}
+			if (unified && HudManager.isMergedIntoUnifiedBar(element)) {
+				continue;
+			}
+
+			Bounds bounds = HudManager.layout(element, this.width, this.height, true);
+			if (bounds != null) {
+				Placed entry = new Placed(element, bounds);
+				this.placed.add(entry);
+				if (this.dragging != null && this.dragging.element == element) {
+					this.dragging = entry;
 				}
 			}
 		}

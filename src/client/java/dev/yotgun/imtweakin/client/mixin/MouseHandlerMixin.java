@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Counts clicks for the CPS display (#26, #27); only clicks in game count, not clicks in menus.
- * Mouse look for Zoom (42), Freelook (43) and Freecam, and scrolling to change the zoom.
+ * Mouse look for Zoom (42), Freelook (43) and Freecam, and scrolling to change the zoom or the freecam speed.
  */
 @Mixin(MouseHandler.class)
 abstract class MouseHandlerMixin {
@@ -35,12 +35,14 @@ abstract class MouseHandlerMixin {
 		}
 	}
 
-	/** Freelook and freecam turn the camera instead of the player; zoom turns slower the further in it is. */
+	/** Freelook and freecam turn the camera instead of the player; zoom turns slower in all camera modes. */
 	@WrapOperation(method = "turnPlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"))
 	private void imtweakin$turn(final LocalPlayer player, final double dx, final double dy, final Operation<Void> original) {
-		if (!CameraControl.turn(dx, dy)) {
-			double scale = CameraControl.sensitivity();
-			original.call(player, dx * scale, dy * scale);
+		double scale = CameraControl.sensitivity();
+		double scaledDx = dx * scale;
+		double scaledDy = dy * scale;
+		if (!CameraControl.turn(scaledDx, scaledDy)) {
+			original.call(player, scaledDx, scaledDy);
 		}
 	}
 
@@ -49,13 +51,18 @@ abstract class MouseHandlerMixin {
 		return smooth || CameraControl.smoothCamera();
 	}
 
-	/** While zoomed, the scroll wheel changes the zoom instead of the hotbar slot. */
+	/** While zoomed the scroll wheel changes the zoom, and in freecam the flight speed, instead of the hotbar slot. */
 	@WrapOperation(method = "onScroll", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/ScrollWheelHandler;onMouseScroll(DD)Lorg/joml/Vector2i;"))
 	private Vector2i imtweakin$zoomScroll(final ScrollWheelHandler handler, final double x, final double y, final Operation<Vector2i> original) {
 		if (CameraControl.scroll(y)) {
 			return new Vector2i(0, 0);
 		}
 
-		return original.call(handler, x, y);
+		Vector2i wheel = original.call(handler, x, y);
+		if (CameraControl.freecamScroll(this.minecraft, wheel.y)) {
+			return new Vector2i(0, 0);
+		}
+
+		return wheel;
 	}
 }

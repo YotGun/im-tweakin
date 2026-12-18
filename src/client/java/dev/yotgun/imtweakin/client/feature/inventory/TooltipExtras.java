@@ -1,12 +1,10 @@
 package dev.yotgun.imtweakin.client.feature.inventory;
 
 import dev.yotgun.imtweakin.client.config.Modules;
-import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -22,19 +20,13 @@ import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.item.component.SuspiciousStewEffects;
 import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
 import net.minecraft.world.item.consume_effects.ConsumeEffect;
-import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
-import org.jspecify.annotations.Nullable;
 
 /**
- * Extra tooltip lines: #54 durability, #55 anvil repair cost and max enchantment levels, #56 food values and the effects of
+ * Extra tooltip lines: #54 durability, #56 food values and the effects of
  * food (vanilla only lists the effects of potions). Also hides vanilla's "contains" lines when the container
  * preview (#49) shows the items instead.
  */
 public final class TooltipExtras {
-	/** The anvil refuses repairs that would cost 40 levels or more (in survival). */
-	private static final int TOO_EXPENSIVE = 40;
-
 	private TooltipExtras() {
 	}
 
@@ -61,20 +53,6 @@ public final class TooltipExtras {
 			int left = max - stack.getDamageValue();
 			Component value = Component.literal(left + " / " + max).withColor(ItemBars.barColor(stack, stack.getBarColor()));
 			insertBeforeAdvanced(lines, flag, Component.translatable("imtweakin.tooltip.durability", value).withStyle(ChatFormatting.GRAY));
-		}
-
-		if (Modules.TOOLTIP_COSTS.enabled()) {
-			if (Modules.TOOLTIP_COSTS_ENCHANT.get()) {
-				maxLevels(stack.get(DataComponents.ENCHANTMENTS), lines);
-				maxLevels(stack.get(DataComponents.STORED_ENCHANTMENTS), lines);
-			}
-
-			int cost = stack.getOrDefault(DataComponents.REPAIR_COST, 0);
-			if (Modules.TOOLTIP_COSTS_REPAIR.get() && cost > 0) {
-				// The base cost of the next anvil use. Renaming adds 1, each sacrificed item adds its own cost.
-				ChatFormatting color = cost + 1 >= TOO_EXPENSIVE ? ChatFormatting.RED : ChatFormatting.GRAY;
-				insertBeforeAdvanced(lines, flag, Component.translatable("imtweakin.tooltip.repair_cost", cost).withStyle(color));
-			}
 		}
 
 		if (Modules.TOOLTIP_INFO.enabled()) {
@@ -137,38 +115,28 @@ public final class TooltipExtras {
 		return line.withStyle(instance.getEffect().value().getCategory().getTooltipFormatting());
 	}
 
-	/** Adds " / V" (the highest level) after every enchantment line that is below it. */
-	private static void maxLevels(final @Nullable ItemEnchantments enchantments, final List<Component> lines) {
-		if (enchantments == null || enchantments.isEmpty()) {
-			return;
-		}
-
-		for (Object2IntMap.Entry<Holder<Enchantment>> entry : enchantments.entrySet()) {
-			Holder<Enchantment> enchantment = entry.getKey();
-			int max = enchantment.value().getMaxLevel();
-			if (max <= 1) {
-				continue;
-			}
-
-			Component name = Enchantment.getFullname(enchantment, entry.getIntValue());
-			int index = lines.indexOf(name);
-			if (index >= 0) {
-				lines.set(index, name.copy().append(Component.translatable("imtweakin.tooltip.max_level", Component.translatable("enchantment.level." + max)).withStyle(ChatFormatting.DARK_GRAY)));
-			}
-		}
-	}
-
-	/** Advanced tooltips (F3+H) end with the item ID and component count; keep our lines above those. */
+	/** Advanced tooltips (F3+H) end with the item ID and component count; keep our lines above those without jumping over custom DARK_GRAY lore. */
 	private static void insertBeforeAdvanced(final List<Component> lines, final TooltipFlag flag, final Component line) {
 		int index = lines.size();
 		if (flag.isAdvanced()) {
-			while (index > 1 && lines.get(index - 1).getStyle().getColor() != null
-				&& lines.get(index - 1).getStyle().getColor().equals(net.minecraft.network.chat.TextColor.fromLegacyFormat(ChatFormatting.DARK_GRAY))) {
+			while (index > 1 && isVanillaAdvancedLine(lines.get(index - 1))) {
 				index--;
 			}
 		}
 
 		lines.add(index, line);
+	}
+
+	private static boolean isVanillaAdvancedLine(final Component line) {
+		if (line.getContents() instanceof TranslatableContents tc) {
+			String key = tc.getKey();
+			return key.equals("item.components") || key.equals("item.nbt_tags") || key.equals("item.durability");
+		}
+		// Vanilla item ID line is a literal "namespace:path" in DARK_GRAY.
+		String text = line.getString();
+		return line.getStyle().getColor() != null
+			&& line.getStyle().getColor().equals(net.minecraft.network.chat.TextColor.fromLegacyFormat(ChatFormatting.DARK_GRAY))
+			&& text.indexOf(':') > 0 && text.indexOf(' ') < 0;
 	}
 
 	private static boolean isContainerLine(final Component line) {

@@ -75,6 +75,14 @@ public final class TpsTracker {
 			sum += samples[i];
 		}
 
-		return Math.clamp(sum / sampleCount, 0.0, tickrate);
+		double avg = Math.clamp(sum / sampleCount, 0.0, tickrate);
+		// If the server stalls/freezes and stops sending 1-second time packets, decay displayed TPS cleanly.
+		double sinceLast = (Util.getMillis() - lastMillis) / 1000.0;
+		if (sinceLast > 1.5 && lastMillis > 0L) {
+			double effective = 20.0 / sinceLast;
+			return Math.clamp(Math.min(avg, effective), 0.0, tickrate);
+		}
+
+		return avg;
 	}
 }

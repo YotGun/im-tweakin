@@ -3,6 +3,8 @@ package dev.yotgun.imtweakin.client.feature;
 import dev.yotgun.imtweakin.client.config.Choices.ClickerButton;
 import dev.yotgun.imtweakin.client.config.Choices.ClickerMode;
 import dev.yotgun.imtweakin.client.config.Modules;
+import dev.yotgun.imtweakin.client.feature.inventory.ClickPacer;
+import java.util.concurrent.ThreadLocalRandom;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -12,20 +14,18 @@ import net.minecraft.world.phys.HitResult;
 
 /**
  * Autoclicker (extra): turned on and off with a key. Clicks go through the vanilla attack and use keys, exactly
- * as if the mouse button was pressed, so everything vanilla does on a click (and nothing more) happens.
- *
- * <ul>
- * <li>When Ready: swings as soon as the attack is fully charged (never at blocks), or uses the held item as soon as
- * it is off cooldown.</li>
- * <li>Fixed CPS: clicks at a steady speed.</li>
- * </ul>
+ * as if the mouse button was pressed. Includes natural CPS jitter, a 4-tick vanilla right-click cooldown in
+ * When Ready mode, and Server Compatibility throttling to avoid anticheat flags.
  */
 public final class Autoclicker {
 	private static final double TICKS_PER_SECOND = 20.0;
+	/** Safe CPS ceiling when Server Compatibility mode is on. */
+	private static final double SERVER_COMPAT_MAX_CPS = 12.0;
 
 	private static boolean active;
 	/** Clicks owed for fixed CPS, so speeds that don't divide 20 still average out. */
 	private static double credit;
+	private static int useReadyCooldown;
 
 	private Autoclicker() {
 	}
@@ -41,6 +41,7 @@ public final class Autoclicker {
 
 		active = !active;
 		credit = 0.0;
+		useReadyCooldown = 0;
 		minecraft.gui.hud.setOverlayMessage(Component.translatable(active ? "imtweakin.autoclicker.on" : "imtweakin.autoclicker.off"), false);
 	}
 
@@ -60,6 +61,10 @@ public final class Autoclicker {
 			return;
 		}
 
+		if (useReadyCooldown > 0) {
+			useReadyCooldown--;
+		}
+
 		boolean left = Modules.AUTOCLICKER_BUTTON.is(ClickerButton.LEFT);
 		KeyMapping key = left ? minecraft.options.keyAttack : minecraft.options.keyUse;
 		if (key.isUnbound()) {
@@ -69,15 +74,34 @@ public final class Autoclicker {
 		if (Modules.AUTOCLICKER_MODE.is(ClickerMode.WHEN_READY)) {
 			if (left ? attackReady(minecraft, player) : useReady(player)) {
 				KeyMapping.click(KeyMappingHelper.getBoundKeyOf(key));
+				if (!left) {
+					useReadyCooldown = ClickPacer.isServerCompat() ? 5 : 4;
+				}
 			}
 
 			return;
 		}
 
-		credit += Modules.AUTOCLICKER_CPS.get() / TICKS_PER_SECOND;
-		while (credit >= 1.0) {
+		double cps = Modules.AUTOCLICKER_CPS.get();
+		if (ClickPacer.isServerCompat()) {
+			cps = Math.min(cps, SERVER_COMPAT_MAX_CPS);
+			// Natural ±20% randomization so click intervals aren't mechanically constant.
+			cps *= ThreadLocalRandom.current().nextDouble(0.8, 1.2);
+		} else {
+			// Subtle ±10% jitter even in normal mode.
+			cps *= ThreadLocalRandom.current().nextDouble(0.9, 1.1);
+		}
+
+		credit += cps / TICKS_PER_SECOND;
+		int maxPerTick = ClickPacer.isServerCompat() ? 1 : 2;
+		int fired = 0;
+		while (credit >= 1.0 && fired < maxPerTick) {
 			KeyMapping.click(KeyMappingHelper.getBoundKeyOf(key));
 			credit -= 1.0;
+			fired++;
+		}
+		if (credit > 1.5) {
+			credit = 1.5;
 		}
 	}
 
@@ -96,6 +120,6 @@ public final class Autoclicker {
 	}
 
 	private static boolean useReady(final LocalPlayer player) {
-		return !player.isUsingItem() && !player.getCooldowns().isOnCooldown(player.getMainHandItem());
+		return useReadyCooldown <= 0 && !player.isUsingItem() && !player.getCooldowns().isOnCooldown(player.getMainHandItem());
 	}
 }

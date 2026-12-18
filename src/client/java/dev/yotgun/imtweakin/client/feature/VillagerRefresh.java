@@ -1,6 +1,8 @@
 package dev.yotgun.imtweakin.client.feature;
 
 import dev.yotgun.imtweakin.client.config.Modules;
+import dev.yotgun.imtweakin.client.feature.inventory.ClickPacer;
+import dev.yotgun.imtweakin.client.feature.survival.ToolProtection;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -49,13 +51,14 @@ import org.jspecify.annotations.Nullable;
  * works for villagers nobody has traded with yet, as in vanilla.
  */
 public final class VillagerRefresh {
-	private static final double SEARCH_RADIUS = 6.0;
-	private static final double MAX_DISTANCE_SQ = 5.5 * 5.5;
+	private static final double SEARCH_RADIUS = 4.5;
+	private static final double MAX_DISTANCE_SQ = 4.5 * 4.5;
 	private static final int JOB_TIMEOUT_TICKS = 30 * 20;
 	private static final int TRADES_TIMEOUT_TICKS = 5 * 20;
 	private static final int BREAK_TIMEOUT_TICKS = 30 * 20;
 	/** Pause after closing the trade screen, so the server is not flooded with packets. */
 	private static final int COOLDOWN_TICKS = 4;
+	private static final int SERVER_COMPAT_COOLDOWN_TICKS = 10;
 
 	private enum Stage { BREAK, WAIT_JOBLESS, PLACE, WAIT_JOB, OPEN, CHECK, COOLDOWN }
 
@@ -106,6 +109,12 @@ public final class VillagerRefresh {
 
 		if (foundVillager == null || foundLectern == null) {
 			message(minecraft, Component.translatable("imtweakin.villager_refresh.look").withStyle(ChatFormatting.RED));
+			return;
+		}
+
+		// Detect already-traded villagers immediately instead of wasting 30s waiting for them to lose their job.
+		if (foundVillager.getVillagerXp() > 0 || foundVillager.getVillagerData().level() > 1) {
+			message(minecraft, Component.translatable("imtweakin.villager_refresh.locked").withStyle(ChatFormatting.RED));
 			return;
 		}
 
@@ -174,7 +183,8 @@ public final class VillagerRefresh {
 			}
 			case CHECK -> check(minecraft, player);
 			case COOLDOWN -> {
-				if (stageTicks >= COOLDOWN_TICKS) {
+				int wait = ClickPacer.isServerCompat() ? SERVER_COMPAT_COOLDOWN_TICKS : COOLDOWN_TICKS;
+				if (stageTicks >= wait) {
 					setStage(Stage.BREAK);
 				}
 			}
@@ -193,7 +203,11 @@ public final class VillagerRefresh {
 			return;
 		}
 
-		InventoryUse.select(player, stack -> stack.is(ItemTags.AXES));
+		// Pick an unprotected axe; if every axe is protected by Tool Protection, switch to a non-protected slot so we don't deadlock.
+		if (!InventoryUse.select(player, stack -> stack.is(ItemTags.AXES) && !ToolProtection.isProtectedStack(stack))
+			&& ToolProtection.isProtectedStack(player.getMainHandItem())) {
+			InventoryUse.select(player, stack -> !ToolProtection.isProtectedStack(stack));
+		}
 		Vec3 toEye = player.getEyePosition().subtract(Vec3.atCenterOf(pos));
 		Direction face = Direction.getApproximateNearest(toEye.x, toEye.y, toEye.z);
 		boolean hit = minecraft.gameMode.isDestroying()
@@ -217,13 +231,23 @@ public final class VillagerRefresh {
 
 		BlockPos below = pos.below();
 		BlockHitResult target = new BlockHitResult(Vec3.atCenterOf(below).relative(Direction.UP, 0.5), Direction.UP, below, false);
+		boolean needsSneak = level.getBlockState(below).getMenuProvider(level, below) != null;
 		boolean placed = InventoryUse.with(minecraft, stack -> stack.is(Items.LECTERN), hand -> {
-			boolean success = minecraft.gameMode.useItemOn(minecraft.player, hand, target).consumesAction();
-			if (success) {
-				minecraft.player.swing(hand, minecraft.player.getItemInHand(hand).getInteractAnimation(), false);
+			boolean wasSneaking = minecraft.player.isShiftKeyDown();
+			if (needsSneak && !wasSneaking) {
+				minecraft.player.setShiftKeyDown(true);
 			}
-
-			return success;
+			try {
+				boolean success = minecraft.gameMode.useItemOn(minecraft.player, hand, target).consumesAction();
+				if (success) {
+					minecraft.player.swing(hand, minecraft.player.getItemInHand(hand).getInteractAnimation(), false);
+				}
+				return success;
+			} finally {
+				if (needsSneak && !wasSneaking) {
+					minecraft.player.setShiftKeyDown(false);
+				}
+			}
 		});
 
 		if (placed) {

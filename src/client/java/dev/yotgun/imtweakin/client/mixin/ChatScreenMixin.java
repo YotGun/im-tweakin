@@ -24,7 +24,8 @@ abstract class ChatScreenMixin extends Screen {
 		cancellable = true
 	)
 	private void imtweakin$copy(final MouseButtonEvent event, final boolean doubleClick, final CallbackInfoReturnable<Boolean> cir) {
-		if (event.isLeftMouse() && ChatTweaks.enabled()) {
+		// Require Ctrl or Shift so accidental unmodified clicks in chat never overwrite the clipboard.
+		if (event.isLeftMouse() && (event.hasControlDown() || event.hasShiftDown()) && ChatTweaks.enabled()) {
 			ChatLines chat = (ChatLines) this.minecraft.gui.hud.getChat();
 			if (ChatTweaks.copy(this.minecraft, chat.imtweakin$messageAt(event.x(), event.y()))) {
 				cir.setReturnValue(true);

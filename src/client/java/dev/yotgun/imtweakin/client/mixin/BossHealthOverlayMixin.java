@@ -56,6 +56,8 @@ abstract class BossHealthOverlayMixin {
 		graphics.nextStratum();
 		BossBarColour colour = Modules.BOSS_BARS_COLOUR.get();
 		int step = Modules.BOSS_BARS_COMPACT.get() ? 15 : 19;
+		float scale = Math.max(0.25F, Modules.BOSS_BARS_SCALE.getFloat());
+		int maxY = (int) ((graphics.guiHeight() / 3.0F) / scale);
 		int screenWidth = graphics.guiWidth();
 		int y = 12;
 		for (List<LerpingBossEvent> group : groups.values()) {
@@ -77,7 +79,7 @@ abstract class BossHealthOverlayMixin {
 			int width = this.minecraft.font.width(name);
 			graphics.text(this.minecraft.font, name, screenWidth / 2 - width / 2, y - 9, -1);
 			y += step;
-			if (y >= graphics.guiHeight() / 3) {
+			if (y >= maxY) {
 				break;
 			}
 		}

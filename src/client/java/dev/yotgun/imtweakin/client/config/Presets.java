@@ -23,6 +23,7 @@ public final class Presets {
 
 		// The Seed Map is a tool without a switch, but its slime chunk outline changes the world view.
 		Modules.SEED_MAP_SLIME.set(false);
+		Modules.TOGGLE_SPRINT_INSTANT_STOP.set(false);
 		ConfigManager.save();
 	}
 

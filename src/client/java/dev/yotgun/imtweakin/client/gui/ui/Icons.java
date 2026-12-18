@@ -41,6 +41,7 @@ public final class Icons {
 		module("particles", Icon.of(Items.FIREWORK_ROCKET, "firework_rocket"));
 		module("clear_liquids", Icon.of(Items.WATER_BUCKET, "water_bucket"));
 		module("potion_visuals", Icon.of(Items.FERMENTED_SPIDER_EYE, "fermented_spider_eye"));
+		module("better_hitboxes", Icon.block(Items.TARGET, "target_top"));
 		module("no_render", Icon.of(Items.BARRIER, "barrier"));
 		// PvP HUD
 		module("armor_hud", Icon.of(Items.DIAMOND_CHESTPLATE, "diamond_chestplate"));
@@ -53,7 +54,6 @@ public final class Icons {
 		module("keystrokes", Icon.of(Items.STONE_BUTTON, "flint"));
 		module("combo_reach", Icon.of(Items.MACE, "mace"));
 		module("target_info", Icon.of(Items.TARGET, "ender_eye"));
-		module("health_indicators", Icon.of(Items.GOLDEN_APPLE, "golden_apple"));
 		module("durability_warning", Icon.texture("elytra_broken"));
 		module("ping_tps", Icon.of(Items.REPEATER, "repeater"));
 		// HUD
@@ -66,6 +66,7 @@ public final class Icons {
 		module("name_protect", Icon.of(Items.NAME_TAG, "name_tag"));
 		module("better_tab", Icon.of(Items.PLAYER_HEAD, "name_tag"));
 		module("boss_bars", Icon.of(Items.NETHER_STAR, "nether_star"));
+		module("better_crosshair", Icon.guiSprite("hud/crosshair", 15));
 		// Camera
 		module("zoom", Icon.of(Items.SPYGLASS, "spyglass"));
 		module("freelook", Icon.of(Items.ENDER_EYE, "ender_eye"));
@@ -73,10 +74,12 @@ public final class Icons {
 		module("fullbright", Icon.of(Items.LANTERN, "lantern"));
 		module("fov_effects", Icon.of(Items.FEATHER, "feather"));
 		module("third_person", Icon.of(Items.ARMOR_STAND, "armor_stand"));
-		module("sky", Icon.of(Items.STAINED_GLASS.lightBlue(), "light_blue_dye"));
+		module("sky", Icon.block(Items.WOOL.lightBlue(), "light_blue_wool"));
 		module("time_changer", Icon.of(Items.CLOCK, "clock_00"));
 		module("weather_changer", Icon.of(Items.WATER_BUCKET, "water_bucket"));
 		module("item_physics", Icon.of(Items.APPLE, "apple"));
+		module("glowing_ores", Icon.block(Items.DIAMOND_ORE, "diamond_ore"));
+		module("connected_textures", Icon.block(Items.GLASS, "glass"));
 		// Inventory & items
 		module("shulker_preview", Icon.of(Items.SHULKER_BOX, "shulker_shell"));
 		module("map_preview", Icon.of(Items.MAP, "map"));
@@ -84,12 +87,13 @@ public final class Icons {
 		module("mouse_tweaks", Icon.of(Items.LEAD, "lead"));
 		module("item_lock", Icon.of(Items.TRIAL_KEY, "trial_key"));
 		module("durability_colors", Icon.of(Items.ANVIL, "iron_ingot"));
-		module("tooltip_costs", Icon.of(Items.ENCHANTED_BOOK, "enchanted_book"));
 		module("tooltip_info", Icon.of(Items.KNOWLEDGE_BOOK, "knowledge_book"));
 		module("pickup_notifications", Icon.of(Items.GOLD_NUGGET, "gold_nugget"));
 		module("hotbar_count", Icon.of(Items.ARROW, "arrow"));
 		module("container_search", Icon.of(Items.BARREL, "chest_minecart"));
 		module("hotbar_swap", Icon.of(Items.BUNDLE, "bundle"));
+		module("recipe_lookup", Icon.block(Items.CRAFTING_TABLE, "crafting_table_front"));
+		module("dark_mode", Icon.block(Items.TINTED_GLASS, "tinted_glass"));
 		// Survival
 		module("toggle_sprint", Icon.of(Items.GOLDEN_BOOTS, "golden_boots"));
 		module("auto_reconnect", Icon.of(Items.RECOVERY_COMPASS, "recovery_compass_00"));

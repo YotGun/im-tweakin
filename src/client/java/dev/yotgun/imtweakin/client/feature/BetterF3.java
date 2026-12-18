@@ -15,6 +15,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.food.FoodData;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
 
 /**
  * #75 Better F3: while the module is on, the F3 screen shows only the sections chosen in the settings, in one or
@@ -24,6 +25,9 @@ import net.minecraft.world.level.Level;
  * <p>Vanilla's own entries still decide what each section contains (Debug Options, F3 + F6).
  */
 public final class BetterF3 {
+	private static @Nullable DebugScreenDisplayer cachedTarget;
+	private static @Nullable DebugScreenDisplayer cachedFilter;
+
 	private BetterF3() {
 	}
 
@@ -73,9 +77,13 @@ public final class BetterF3 {
 		return true;
 	}
 
-	/** Passes everything vanilla's entries add through, except the sections that are turned off. */
+	/** Passes everything vanilla's entries add through, except the sections that are turned off. Reuses one wrapper per displayer. */
 	public static DebugScreenDisplayer filter(final DebugScreenDisplayer displayer) {
-		return new DebugScreenDisplayer() {
+		if (cachedTarget == displayer && cachedFilter != null) {
+			return cachedFilter;
+		}
+		cachedTarget = displayer;
+		cachedFilter = new DebugScreenDisplayer() {
 			@Override
 			public void addPriorityLine(final String line) {
 				if (Modules.BETTER_F3_TOP.get()) {
@@ -111,26 +119,28 @@ public final class BetterF3 {
 				}
 			}
 		};
+		return cachedFilter;
 	}
 
-	/** The facts vanilla doesn't show, in the Position section. Added once per frame. */
+	/** The facts vanilla doesn't show. Uses Position section when enabled, or Misc when Position is hidden. */
 	public static void addExtras(final DebugScreenDisplayer displayer, final Minecraft minecraft) {
 		LocalPlayer player = minecraft.player;
-		if (!active() || player == null || minecraft.level == null || !Modules.BETTER_F3_POSITION.get()) {
+		if (!active() || player == null || minecraft.level == null) {
 			return;
 		}
 
+		DebugGroup targetGroup = Modules.BETTER_F3_POSITION.get() ? DebugGroups.POSITION : DebugGroups.MISC;
 		if (Modules.BETTER_F3_SLIME.get() && minecraft.level.dimension() == Level.OVERWORLD) {
 			OptionalLong seed = WorldOverlays.seed();
 			ChunkPos chunk = player.chunkPosition();
-			displayer.addFactToGroup(DebugGroups.POSITION, "Slime Chunk", fact -> fact.text(
+			displayer.addFactToGroup(targetGroup, "Slime Chunk", fact -> fact.text(
 				seed.isEmpty() ? "unknown seed" : WorldOverlays.isSlimeChunk(seed.getAsLong(), chunk.x(), chunk.z()) ? "yes" : "no"
 			));
 		}
 
 		if (Modules.BETTER_F3_FOOD.get()) {
 			FoodData food = player.getFoodData();
-			displayer.addFactToGroup(DebugGroups.POSITION, "Food", fact -> fact.value(food.getFoodLevel())
+			displayer.addFactToGroup(targetGroup, "Food", fact -> fact.value(food.getFoodLevel())
 				.text(" Saturation: ").formattedValue("%.1f", food.getSaturationLevel()));
 		}
 	}

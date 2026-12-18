@@ -43,10 +43,14 @@ abstract class OverlayTextureMixin implements HitColor.Texture {
 			return;
 		}
 
+		// Entity overlay shader blends mix(overlay.rgb, entity.rgb, overlay.a): alpha 255 = invisible, 0 = solid.
+		int alpha = (argb >>> 24) & 0xFF;
+		int overlayArgb = (argb & 0x00FFFFFF) | ((255 - alpha) << 24);
+
 		try (NativeImage pixels = new NativeImage(16, 8, false)) {
 			for (int y = 0; y < 8; y++) {
 				for (int x = 0; x < 16; x++) {
-					pixels.setPixel(x, y, argb);
+					pixels.setPixel(x, y, overlayArgb);
 				}
 			}
 

@@ -1,7 +1,11 @@
 package dev.yotgun.imtweakin.client.hud;
 
+import dev.yotgun.imtweakin.client.config.Choices.HudStyle;
 import dev.yotgun.imtweakin.client.config.HudPosition;
 import dev.yotgun.imtweakin.client.config.Module;
+import dev.yotgun.imtweakin.client.config.Modules;
+import dev.yotgun.imtweakin.client.feature.inventory.ItemBars;
+import dev.yotgun.imtweakin.client.gui.ui.Anim;
 import dev.yotgun.imtweakin.client.gui.ui.Draw;
 import dev.yotgun.imtweakin.client.gui.ui.Theme;
 import java.util.Objects;
@@ -10,17 +14,14 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One movable HUD element, drawn by {@link HudManager} and placed with the HUD editor.
  *
- * <p>Every frame the manager first calls {@link #prepare}, which works out what to show and sets
- * {@link #width} and {@link #height} (the content size), then {@link #draw}, which draws inside
- * {@code (0, 0, width, height)}.
- *
- * <p>All elements share the menu's look: with HUD backgrounds on (General → Interface) each sits on the same
- * rounded dark chip as the menu's cards, text has no shadow, labels are a soft grey and the numbers that matter
- * are bright. With backgrounds off they fall back to plain shadowed text, like the vanilla HUD.
+ * <p>Supports 9-point anchor positioning, multiple visual styles (Glass, Minimal Pill, Accent Border, Plain,
+ * Unified Bar), harmonized semantic colors, smart sky-readable shadows, and smooth width/opacity animations.
  */
 public abstract class HudModule {
 	/** The bright colour for values: the numbers you glance at. */
@@ -32,14 +33,13 @@ public abstract class HudModule {
 	protected static final int DANGER = Theme.DANGER;
 	/** Font line height plus one pixel of spacing, the same spacing vanilla uses for the debug screen. */
 	protected static final int LINE = 10;
-	/** Space between the chip's edge and the content. */
-	private static final int PAD_X = 4;
-	private static final int PAD_Y = 3;
 
 	protected final Minecraft minecraft = Minecraft.getInstance();
 	private final Module module;
+	private final Anim smoothWidth = new Anim(18.0F, 0.0F);
 	protected int width;
 	protected int height;
+	private int displayWidth;
 	private Align align = Align.LEFT;
 	private boolean placeholder;
 	private boolean chip;
@@ -71,65 +71,89 @@ public abstract class HudModule {
 		return Objects.requireNonNull(this.module.hudPosition(), this.module.id());
 	}
 
+	/** Optional compact inline segment for Unified Telemetry Bar mode, or {@code null} if not a telemetry module. */
+	public @Nullable Component unifiedSegment(final boolean preview) {
+		return null;
+	}
+
+	/** Whether width changes ease smoothly so numeric chips don't jitter horizontally every frame. */
+	protected boolean stabilizeWidth() {
+		return false;
+	}
+
+	private int padX() {
+		return Theme.hudStyle() == HudStyle.MINIMAL ? 4 : 5;
+	}
+
+	private int padY() {
+		return Theme.hudStyle() == HudStyle.MINIMAL ? 2 : 3;
+	}
+
 	/** The whole width on screen, background included. */
 	public final int width() {
-		return this.width + (this.chip ? PAD_X * 2 : 0);
+		int w = this.stabilizeWidth() ? Math.max(this.width, this.displayWidth) : this.width;
+		int extra = this.chip ? this.padX() * 2 + (Theme.hudStyle() == HudStyle.MINIMAL ? 2 : 0) : 0;
+		return w + extra;
 	}
 
 	/** The whole height on screen, background included. */
 	public final int height() {
-		return this.height + (this.chip ? PAD_Y * 2 : 0);
+		return this.height + (this.chip ? this.padY() * 2 : 0);
 	}
 
-	/**
-	 * Works out what to draw and sets {@link #width}/{@link #height}.
-	 *
-	 * @param preview true in the HUD editor, where elements show sample content if there is nothing real
-	 *                (and there may be no world at all)
-	 * @return false if there is nothing to show
-	 */
 	protected abstract boolean prepare(boolean preview);
 
-	/** Draws the element with its top-left corner at (0, 0). */
 	protected abstract void draw(GuiGraphicsExtractor graphics);
 
-	/**
-	 * Whether this element draws items. Items can only be created once a world is loaded (their data
-	 * components come with the world), so in the editor on the title screen such elements show a placeholder.
-	 */
 	protected boolean usesItems() {
 		return false;
 	}
 
-	/**
-	 * Whether this element sits on the shared background chip. Elements made of several separate pieces
-	 * (keystrokes, pickup lines) draw their own smaller chips instead.
-	 */
 	protected boolean wantsBackground() {
 		return true;
 	}
 
 	final boolean layout(final boolean preview) {
 		double x = this.position().x();
-		this.align = x < 1.0 / 3.0 ? Align.LEFT : x > 2.0 / 3.0 ? Align.RIGHT : Align.CENTER;
+		this.align = x < 0.25 ? Align.LEFT : x > 0.75 ? Align.RIGHT : Align.CENTER;
 		this.width = 0;
 		this.height = 0;
 		this.placeholder = preview && this.minecraft.level == null && this.usesItems();
 		this.chip = Theme.hudBackgrounds() && (this.placeholder || this.wantsBackground());
+		boolean visible;
 		if (this.placeholder) {
 			this.width = this.font().width(this.module.displayName());
 			this.height = 16;
-			return true;
+			visible = true;
+		} else {
+			visible = this.prepare(preview) && this.width > 0 && this.height > 0;
 		}
 
-		return this.prepare(preview) && this.width > 0 && this.height > 0;
+		if (visible) {
+			if (this.stabilizeWidth()) {
+				if (this.smoothWidth.peek() <= 0.0F || preview) {
+					this.smoothWidth.set(this.width);
+				} else {
+					this.smoothWidth.target(this.width);
+				}
+				this.displayWidth = Math.round(this.smoothWidth.get());
+			} else {
+				this.displayWidth = this.width;
+			}
+		}
+
+		return visible;
 	}
 
 	final void render(final GuiGraphicsExtractor graphics) {
+		int totalW = this.width();
+		int totalH = this.height();
+		boolean minimalStripe = this.chip && Theme.hudStyle() == HudStyle.MINIMAL;
 		if (this.chip) {
-			Draw.round(graphics, 0, 0, this.width(), this.height(), Theme.hudBackground(), 2);
+			drawChip(graphics, 0, 0, totalW, totalH, this.placeholder ? 1.0F : this.chipAlpha(), this.align);
 			graphics.pose().pushMatrix();
-			graphics.pose().translate(PAD_X, PAD_Y);
+			int offsetX = this.padX() + (minimalStripe && this.align != Align.RIGHT ? 2 : 0);
+			graphics.pose().translate(offsetX, this.padY());
 		}
 
 		if (this.placeholder) {
@@ -143,6 +167,47 @@ public abstract class HudModule {
 		}
 	}
 
+	/** How opaque the background chip is, for elements that fade in and out (read after {@link #prepare}). */
+	protected float chipAlpha() {
+		return 1.0F;
+	}
+
+	/** Draws a styled HUD chip background matching the active {@link HudStyle}. */
+	public static void drawChip(final GuiGraphicsExtractor graphics, final int x, final int y, final int w, final int h, final float alpha, final Align align) {
+		if (!Theme.hudBackgrounds() || alpha <= 0.01F) {
+			return;
+		}
+
+		int radius = 2;
+		Draw.round(graphics, x, y, w, h, Theme.fade(Theme.hudBackground(), alpha), radius);
+		int border = Theme.hudBorder();
+		if (border != 0) {
+			Draw.outline(graphics, x, y, w, h, Theme.fade(border, alpha), radius);
+		}
+
+		if (Theme.hudStyle() == HudStyle.MINIMAL) {
+			int stripeX = align == Align.RIGHT ? x + w - 2 : x;
+			Draw.round(graphics, stripeX, y + 2, 2, Math.max(2, h - 4), Theme.fade(Theme.accent(), alpha * 0.9F), 1);
+		}
+	}
+
+	/** Harmonized durability color: uses Durability Colors if enabled, otherwise Theme.GOOD → WARNING → DANGER. */
+	public static int durabilityColor(final ItemStack stack) {
+		if (!stack.isDamageableItem() || stack.getMaxDamage() <= 0) {
+			return VALUE;
+		}
+
+		if (Modules.DURABILITY_COLORS.enabled()) {
+			return ItemBars.barColor(stack, stack.getBarColor()) | 0xFF000000;
+		}
+
+		float left = Math.clamp(1.0F - stack.getDamageValue() / (float) stack.getMaxDamage(), 0.0F, 1.0F);
+		if (left >= 0.5F) {
+			return Theme.mix(WARNING, GOOD, (left - 0.5F) * 2.0F) | 0xFF000000;
+		}
+		return Theme.mix(DANGER, WARNING, left * 2.0F) | 0xFF000000;
+	}
+
 	/** Which side the element hugs, from its position. Text lines line up on that side. */
 	protected final Align align() {
 		return this.align;
@@ -150,10 +215,11 @@ public abstract class HudModule {
 
 	/** The x at which something {@code contentWidth} wide starts so it lines up with {@link #align()}. */
 	protected final int alignX(final int contentWidth) {
+		int box = this.stabilizeWidth() ? Math.max(this.width, this.displayWidth) : this.width;
 		return switch (this.align) {
 			case LEFT -> 0;
-			case CENTER -> (this.width - contentWidth) / 2;
-			case RIGHT -> this.width - contentWidth;
+			case CENTER -> (box - contentWidth) / 2;
+			case RIGHT -> box - contentWidth;
 		};
 	}
 
@@ -161,12 +227,12 @@ public abstract class HudModule {
 		return this.minecraft.font;
 	}
 
-	/** Text only needs a shadow when there's no background behind it. */
+	/** Smart text shadow for crisp readability even over bright sky. */
 	protected static boolean shadow() {
-		return !Theme.hudBackgrounds();
+		return Theme.hudTextShadow();
 	}
 
-	/** Draws text in the HUD style (shadowed only without backgrounds). */
+	/** Draws text in the HUD style. */
 	protected final void text(final GuiGraphicsExtractor graphics, final Component text, final int x, final int y, final int color) {
 		graphics.text(this.font(), text, x, y, color, shadow());
 	}

@@ -7,11 +7,18 @@ import dev.yotgun.imtweakin.client.config.Modules;
 import dev.yotgun.imtweakin.client.feature.CameraControl;
 import dev.yotgun.imtweakin.client.feature.EffectVisuals;
 import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.Holder;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
+import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -32,6 +39,18 @@ abstract class CameraMixin {
 	private boolean detached;
 
 	@Shadow
+	private Level level;
+
+	@Shadow
+	private Entity entity;
+
+	@Shadow
+	private Vec3 position;
+
+	@Shadow
+	private Vector3f left;
+
+	@Shadow
 	protected abstract void setRotation(float yRot, float xRot);
 
 	@Shadow
@@ -40,9 +59,10 @@ abstract class CameraMixin {
 	@Inject(method = "calculateFov", at = @At("RETURN"), cancellable = true)
 	private void imtweakin$zoom(final float partialTicks, final CallbackInfoReturnable<Float> cir) {
 		double zoom = CameraControl.zoom(partialTicks);
-		if (zoom != 1.0) {
+		if (zoom > 1.0) {
 			float base = cir.getReturnValueF();
-			float zoomed = (float) (base / zoom);
+			// Optical angular zoom: tan(zoomedFov/2) = tan(baseFov/2) / zoom.
+			float zoomed = (float) Math.toDegrees(2.0 * Math.atan(Math.tan(Math.toRadians(base) * 0.5) / zoom));
 			CameraControl.recordFov(base, zoomed);
 			cir.setReturnValue(zoomed);
 		}
@@ -91,12 +111,43 @@ abstract class CameraMixin {
 		return Modules.THIRD_PERSON_NO_CLIP.get() ? scaled : original.call(camera, scaled);
 	}
 
-	/** Third person shoulder offset: moves the camera sideways as well as back. Positive is over the right shoulder. */
+	/** Third person shoulder offset: moves the camera sideways as well as back, clipped against walls when no-clip is off. */
 	@WrapOperation(method = ALIGN, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;move(FFF)V", ordinal = 0))
 	private void imtweakin$shoulder(final Camera camera, final float forwards, final float up, final float right, final Operation<Void> original) {
 		float shoulder = Modules.THIRD_PERSON.enabled() ? Modules.THIRD_PERSON_SHOULDER.getFloat() : 0.0F;
-		// Camera-space +x is the screen's right, so a positive offset puts the camera over the right shoulder.
-		original.call(camera, forwards, up, right + shoulder);
+		original.call(camera, forwards, up, right);
+		if (shoulder == 0.0F) {
+			return;
+		}
+
+		float effective = shoulder;
+		if (!Modules.THIRD_PERSON_NO_CLIP.get() && this.level != null && this.entity != null) {
+			// In Camera.move(f, u, l), the 3rd arg scales this.left. Check collision along that vector.
+			Vec3 from = this.position;
+			Vec3 dir = new Vec3(this.left.x(), this.left.y(), this.left.z());
+			Vec3 to = from.add(dir.scale(shoulder));
+			HitResult hit = this.level.clip(new ClipContext(from, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, this.entity));
+			if (hit.getType() != HitResult.Type.MISS) {
+				double dist = hit.getLocation().distanceTo(from);
+				double safe = Math.max(0.0, dist - 0.2);
+				effective = (float) (Math.signum(shoulder) * Math.min(Math.abs(shoulder), safe));
+			}
+		}
+
+		if (effective != 0.0F) {
+			original.call(camera, 0.0F, 0.0F, effective);
+		}
+	}
+
+	/**
+	 * Freecam: like a spectator, a camera inside a solid block skips cave culling, so the caves and tunnels around
+	 * it show instead of the world turning into void.
+	 */
+	@Inject(method = "extractRenderState", at = @At("TAIL"))
+	private void imtweakin$freecamSmartCull(final CameraRenderState cameraState, final DeltaTracker deltaTracker, final CallbackInfo ci) {
+		if (CameraControl.freecam() && this.level.getBlockState(cameraState.blockPos).isSolidRender()) {
+			cameraState.smartCull = false;
+		}
 	}
 	/** Classic tilt: always tilt the same way, as before Minecraft 1.19.4, instead of away from the attacker. */
 	@WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getHurtDir()F"))
@@ -114,7 +165,8 @@ abstract class CameraMixin {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;hasEffect(Lnet/minecraft/core/Holder;)Z")
 	)
 	private boolean imtweakin$skyBlockingEffects(final LivingEntity entity, final Holder<MobEffect> effect, final Operation<Boolean> original) {
-		if (EffectVisuals.hideNegative() || effect.is(MobEffects.BLINDNESS) && EffectVisuals.blindness() <= 0.0F) {
+		boolean negative = effect.value().getCategory() == net.minecraft.world.effect.MobEffectCategory.HARMFUL;
+		if ((EffectVisuals.hideNegative() && negative) || effect.is(MobEffects.BLINDNESS) && EffectVisuals.blindness() <= 0.0F) {
 			return false;
 		}
 

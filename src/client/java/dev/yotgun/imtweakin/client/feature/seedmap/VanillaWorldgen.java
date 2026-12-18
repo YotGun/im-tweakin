@@ -81,10 +81,26 @@ final class VanillaWorldgen {
 				return LevelStorageSource.createDefault(folder).createAccess("templates");
 			} catch (IOException e) {
 				// Another game instance holds the lock on the shared folder.
-				return LevelStorageSource.createDefault(Files.createTempDirectory("imtweakin-seed-map")).createAccess("templates");
+				Path temp = Files.createTempDirectory("imtweakin-seed-map");
+				registerCleanup(temp);
+				return LevelStorageSource.createDefault(temp).createAccess("templates");
 			}
 		} catch (IOException e) {
 			throw new IllegalStateException("No folder for the seed map's structure templates", e);
 		}
+	}
+
+	private static void registerCleanup(final Path dir) {
+		Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+			try (var stream = Files.walk(dir)) {
+				stream.sorted(java.util.Comparator.reverseOrder()).forEach(path -> {
+					try {
+						Files.deleteIfExists(path);
+					} catch (IOException ignored) {
+					}
+				});
+			} catch (IOException ignored) {
+			}
+		}, "imtweakin-seedmap-cleanup"));
 	}
 }

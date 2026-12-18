@@ -4,6 +4,7 @@ import dev.yotgun.imtweakin.client.config.Modules;
 import dev.yotgun.imtweakin.client.hud.HudModule;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import org.jspecify.annotations.Nullable;
 
 /** #34: frames per second, the same number the debug screen shows. */
 public final class FpsHud extends HudModule {
@@ -11,6 +12,16 @@ public final class FpsHud extends HudModule {
 
 	public FpsHud() {
 		super(Modules.FPS);
+	}
+
+	@Override
+	protected boolean stabilizeWidth() {
+		return true;
+	}
+
+	@Override
+	public @Nullable Component unifiedSegment(final boolean preview) {
+		return Component.translatable("imtweakin.hud.fps", value(this.minecraft.getFps()));
 	}
 
 	@Override

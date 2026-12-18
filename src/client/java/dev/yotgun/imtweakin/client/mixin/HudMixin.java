@@ -8,6 +8,8 @@ import dev.yotgun.imtweakin.client.feature.CameraControl;
 import dev.yotgun.imtweakin.client.feature.EffectVisuals;
 import dev.yotgun.imtweakin.client.feature.FoodInfo;
 import dev.yotgun.imtweakin.client.feature.inventory.SlotLocks;
+import dev.yotgun.imtweakin.client.feature.render.Crosshair;
+import net.minecraft.client.AttackIndicatorStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.world.entity.player.Player;
@@ -29,6 +31,38 @@ abstract class HudMixin {
 	@ModifyExpressionValue(method = "extractCrosshair", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/CameraType;isFirstPerson()Z"))
 	private boolean imtweakin$thirdPersonCrosshair(final boolean firstPerson) {
 		return firstPerson || CameraControl.thirdPersonCrosshair(Minecraft.getInstance());
+	}
+
+	/** Better Crosshair: draws the configured crosshair instead of vanilla's sprite (the attack indicator stays). */
+	@WrapOperation(
+		method = "extractCrosshair",
+		at = @At(
+			value = "INVOKE",
+			target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V",
+			ordinal = 0
+		)
+	)
+	private void imtweakin$crosshair(
+		final GuiGraphicsExtractor graphics, final GuiPipeline pipeline, final Identifier sprite, final int x, final int y, final int w, final int h,
+		final Operation<Void> original
+	) {
+		if (Crosshair.replacesVanilla()) {
+			Crosshair.drawOnScreen(graphics);
+		} else {
+			original.call(graphics, pipeline, sprite, x, y, w, h);
+		}
+	}
+
+	/**
+	 * Attack Cooldown (#25): with the mod's own indicator on, vanilla's crosshair and hotbar indicators stay hidden so
+	 * the cooldown isn't shown twice. Only the attack-indicator option read is changed (other option reads pass through).
+	 */
+	@ModifyExpressionValue(
+		method = {"extractCrosshair", "extractItemHotbar"},
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/OptionInstance;get()Ljava/lang/Object;")
+	)
+	private Object imtweakin$hideVanillaAttackIndicator(final Object value) {
+		return value instanceof AttackIndicatorStatus && Modules.ATTACK_COOLDOWN.enabled() ? AttackIndicatorStatus.OFF : value;
 	}
 
 	private static final String TEXTURE_OVERLAY =

@@ -64,6 +64,30 @@ public final class SliderSetting extends Setting {
 		this.set(Mth.lerp(slider, this.min, this.max));
 	}
 
+	/** Parses a user-typed value (e.g. "75%", "4.5", "12") into this slider's domain and snaps/clamps it. */
+	public boolean parseAndSet(final String raw) {
+		if (raw == null || raw.isBlank()) {
+			return false;
+		}
+		String cleaned = raw.trim();
+		if (cleaned.endsWith("%")) {
+			cleaned = cleaned.substring(0, cleaned.length() - 1).trim();
+		}
+		try {
+			double parsed = Double.parseDouble(cleaned);
+			if (!Double.isFinite(parsed)) {
+				return false;
+			}
+			if (this.format == ValueFormat.PERCENT || this.format == ValueFormat.PERCENT_OR_OFF) {
+				parsed /= 100.0;
+			}
+			this.set(parsed);
+			return true;
+		} catch (NumberFormatException ignored) {
+			return false;
+		}
+	}
+
 	private double clampAndSnap(final double value) {
 		double snapped = this.step > 0.0 ? this.min + Math.round((value - this.min) / this.step) * this.step : value;
 		// Round off floating point noise such as 0.30000000000000004.

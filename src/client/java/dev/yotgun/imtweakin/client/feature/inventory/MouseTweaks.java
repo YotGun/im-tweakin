@@ -61,7 +61,7 @@ public final class MouseTweaks {
 		ItemStack carried = menu.getCarried();
 		if (pressedWithShift && event.hasShiftDown()) {
 			if (Modules.MOUSE_TWEAKS_SHIFT_DRAG.get() && carried.isEmpty() && slot.mayPickup(minecraft.player)) {
-				Slots.click(minecraft, menu, slot.index, 0, ContainerInput.QUICK_MOVE);
+				ClickPacer.click(minecraft, menu, slot.index, 0, ContainerInput.QUICK_MOVE);
 				return true;
 			}
 		} else if (!pressedWithShift && !event.hasShiftDown() && Modules.MOUSE_TWEAKS_DRAG.get() && !carried.isEmpty()) {
@@ -71,8 +71,8 @@ public final class MouseTweaks {
 				&& slot.mayPickup(minecraft.player)
 				&& slot.mayPlace(carried)) {
 				// Drop the cursor stack onto this one, then pick the combined stack back up.
-				Slots.click(minecraft, menu, slot.index, 0, ContainerInput.PICKUP);
-				Slots.click(minecraft, menu, slot.index, 0, ContainerInput.PICKUP);
+				ClickPacer.click(minecraft, menu, slot.index, 0, ContainerInput.PICKUP);
+				ClickPacer.click(minecraft, menu, slot.index, 0, ContainerInput.PICKUP);
 				return true;
 			}
 		}
@@ -144,9 +144,18 @@ public final class MouseTweaks {
 
 	/** Moves one item: pick up the source stack, right-click one item into the target, put the rest back. */
 	private static void move(final Minecraft minecraft, final AbstractContainerMenu menu, final Slot from, final Slot to) {
-		Slots.click(minecraft, menu, from.index, 0, ContainerInput.PICKUP);
-		Slots.click(minecraft, menu, to.index, 1, ContainerInput.PICKUP);
-		if (!menu.getCarried().isEmpty()) {
+		int cid = menu.containerId;
+		ClickPacer.click(minecraft, menu, from.index, 0, ContainerInput.PICKUP);
+		ClickPacer.click(minecraft, menu, to.index, 1, ContainerInput.PICKUP);
+		if (ClickPacer.isServerCompat()) {
+			ClickPacer.enqueue(cid, () -> {
+				if (minecraft.player != null && minecraft.player.containerMenu.containerId == cid && !minecraft.player.containerMenu.getCarried().isEmpty()) {
+					Slots.click(minecraft, minecraft.player.containerMenu, from.index, 0, ContainerInput.PICKUP);
+					return true;
+				}
+				return false;
+			});
+		} else if (!menu.getCarried().isEmpty()) {
 			Slots.click(minecraft, menu, from.index, 0, ContainerInput.PICKUP);
 		}
 	}

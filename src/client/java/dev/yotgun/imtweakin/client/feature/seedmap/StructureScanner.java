@@ -1,8 +1,10 @@
 package dev.yotgun.imtweakin.client.feature.seedmap;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -48,6 +50,9 @@ final class StructureScanner {
 		ORIGIN
 	}
 
+	/** Caps cached regions per structure layer so panning endlessly cannot grow RAM without bound. */
+	private static final int MAX_CACHED_REGIONS = 2048;
+
 	/** One structure set, e.g. all five kinds of village, and what has been found of it so far. */
 	private static final class Layer {
 		private final Holder<StructureSet> set;
@@ -56,7 +61,12 @@ final class StructureScanner {
 		private final int regionChunks;
 		private final EnumSet<StructureKind> kinds;
 		private final float maxBlocksPerPixel;
-		private final Map<Long, List<Found>> done = new ConcurrentHashMap<>();
+		private final Map<Long, List<Found>> done = Collections.synchronizedMap(new LinkedHashMap<>(256, 0.75F, true) {
+			@Override
+			protected boolean removeEldestEntry(final Map.Entry<Long, List<Found>> eldest) {
+				return size() > MAX_CACHED_REGIONS;
+			}
+		});
 		private final Set<Long> queued = ConcurrentHashMap.newKeySet();
 
 		private Layer(final Holder<StructureSet> set, final Mode mode, final int regionChunks, final EnumSet<StructureKind> kinds) {

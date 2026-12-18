@@ -1,18 +1,20 @@
 package dev.yotgun.imtweakin.client.gui.ui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
 
 /**
- * A slider with its value written right next to it. Click anywhere on the track to jump there, drag to adjust,
- * or use the arrow keys when it's focused. The mouse wheel is left alone so scrolling the page never changes a
- * value by accident.
+ * A slider with its value written right next to it. Click/drag the track to adjust, arrow keys when focused,
+ * or click directly on the value text to type an exact number!
  */
 public final class SliderWidget extends UiWidget {
 	public static final int HEIGHT = 14;
@@ -33,7 +35,17 @@ public final class SliderWidget extends UiWidget {
 		/** The text the value would have at {@code position}, used to reserve enough room. */
 		Component valueTextAt(double position);
 
-		/** Called when the player lets go, e.g. to save. */
+		/** Whether clicking the value text opens inline numeric entry. */
+		default boolean supportsText() {
+			return false;
+		}
+
+		/** Optional direct numeric input parser (returns true if value was updated). */
+		default boolean parseText(final String typed) {
+			return false;
+		}
+
+		/** Called when the player lets go or commits a typed value, e.g. to save. */
 		default void released() {
 		}
 	}
@@ -42,6 +54,8 @@ public final class SliderWidget extends UiWidget {
 	private final Anim knob;
 	private int valueWidth;
 	private boolean dragging;
+	private boolean typingValue;
+	private String typedBuffer = "";
 
 	public SliderWidget(final Component name, final Model model, final int width) {
 		super(width, HEIGHT, name);
@@ -54,7 +68,7 @@ public final class SliderWidget extends UiWidget {
 	private void measure() {
 		int widest = Math.max(this.font.width(this.model.valueTextAt(0.0)), this.font.width(this.model.valueTextAt(1.0)));
 		widest = Math.max(widest, this.font.width(this.model.valueText()));
-		this.valueWidth = Math.min(Math.max(widest, 18), this.width / 2);
+		this.valueWidth = Math.min(Math.max(widest, 22), this.width / 2);
 	}
 
 	@Override
@@ -71,6 +85,30 @@ public final class SliderWidget extends UiWidget {
 		return Math.max(1, this.width - this.valueWidth - GAP - KNOB);
 	}
 
+	private int valueBoxX() {
+		return this.getX() + this.width - this.valueWidth - 2;
+	}
+
+	public boolean isTypingValue() {
+		return this.typingValue;
+	}
+
+	@Override
+	public void setFocused(final boolean focused) {
+		super.setFocused(focused);
+		if (!focused && this.typingValue) {
+			this.commitTyped();
+		}
+	}
+
+	private void commitTyped() {
+		this.typingValue = false;
+		if (!this.typedBuffer.isBlank() && this.model.parseText(this.typedBuffer.trim())) {
+			this.model.released();
+		}
+		this.typedBuffer = "";
+	}
+
 	@Override
 	protected void draw(final GuiGraphicsExtractor graphics, final float hover) {
 		float target = (float) this.model.position();
@@ -84,22 +122,37 @@ public final class SliderWidget extends UiWidget {
 		int trackX = this.trackX();
 		int trackW = this.trackWidth();
 		int centerY = this.getY() + this.height / 2;
-		int filled = Math.round(position * trackW);
+		float filledF = position * trackW;
+		int filled = Math.round(filledF);
 		Draw.round(graphics, trackX, centerY - 1, trackW, 3, Theme.TRACK, 1);
 		Draw.round(graphics, trackX, centerY - 1, filled, 3, accent, 1);
 
-		int knobX = trackX + filled - KNOB / 2;
-		int knobY = centerY - KNOB / 2;
+		// Sub-pixel smooth knob positioning.
+		float knobX = trackX + filledF - KNOB / 2.0F;
+		float knobY = centerY - KNOB / 2.0F;
 		float halo = Math.max(hover, this.dragging ? 1.0F : 0.0F);
+		graphics.pose().pushMatrix();
+		graphics.pose().translate(knobX, knobY);
 		if (halo > 0.01F && this.active) {
-			Draw.round(graphics, knobX - 2, knobY - 2, KNOB + 4, KNOB + 4, Theme.fade(Theme.accent(), 0.3F * halo), 3);
+			Draw.round(graphics, -2, -2, KNOB + 4, KNOB + 4, Theme.fade(Theme.accent(), 0.3F * halo), 3);
 		}
+		Draw.round(graphics, 0, 0, KNOB, KNOB, this.active ? Theme.KNOB : Theme.TEXT_DISABLED, 2);
+		graphics.pose().popMatrix();
 
-		Draw.round(graphics, knobX, knobY, KNOB, KNOB, this.active ? Theme.KNOB : Theme.TEXT_DISABLED, 2);
-
-		Component value = this.model.valueText();
-		int textX = this.getX() + this.width - this.font.width(value);
-		Draw.text(graphics, this.font, value, Math.max(textX, this.getX() + this.width - this.valueWidth), centerY - 4, this.active ? Theme.TEXT_MUTED : Theme.TEXT_DISABLED);
+		if (this.typingValue) {
+			int vx = this.valueBoxX();
+			int vw = this.valueWidth + 2;
+			Draw.round(graphics, vx, this.getY() + 1, vw, this.height - 2, Theme.FIELD, 2);
+			Draw.outline(graphics, vx, this.getY() + 1, vw, this.height - 2, Theme.fade(Theme.accent(), 0.85F), 2);
+			boolean blink = (Util.getMillis() / 450L) % 2L == 0L;
+			String display = this.typedBuffer + (blink ? "|" : "");
+			Draw.clipped(graphics, this.font, Component.literal(display), vx + 2, centerY - 4, vw - 4, Theme.TEXT);
+		} else {
+			Component value = this.model.valueText();
+			int textX = this.getX() + this.width - this.font.width(value);
+			Draw.text(graphics, this.font, value, Math.max(textX, this.getX() + this.width - this.valueWidth), centerY - 4,
+				this.active ? Theme.TEXT_MUTED : Theme.TEXT_DISABLED);
+		}
 	}
 
 	private void setFromMouse(final double mouseX) {
@@ -109,13 +162,24 @@ public final class SliderWidget extends UiWidget {
 
 	@Override
 	public void onClick(final MouseButtonEvent event, final boolean doubleClick) {
+		if (this.model.supportsText() && event.x() >= this.valueBoxX()) {
+			this.typingValue = true;
+			this.typedBuffer = "";
+			this.dragging = false;
+			return;
+		}
+		if (this.typingValue) {
+			this.commitTyped();
+		}
 		this.dragging = true;
 		this.setFromMouse(event.x());
 	}
 
 	@Override
 	protected void onDrag(final MouseButtonEvent event, final double dx, final double dy) {
-		this.setFromMouse(event.x());
+		if (this.dragging) {
+			this.setFromMouse(event.x());
+		}
 	}
 
 	@Override
@@ -133,9 +197,41 @@ public final class SliderWidget extends UiWidget {
 	}
 
 	@Override
+	public boolean charTyped(final CharacterEvent event) {
+		if (!this.typingValue || !this.active) {
+			return false;
+		}
+		char c = (char) event.codepoint();
+		if ((c >= '0' && c <= '9') || c == '.' || c == '-' || c == '%') {
+			if (this.typedBuffer.length() < 10) {
+				this.typedBuffer += c;
+			}
+			return true;
+		}
+		return false;
+	}
+
+	@Override
 	public boolean keyPressed(final KeyEvent event) {
 		if (!this.active || !this.isFocused()) {
 			return false;
+		}
+
+		if (this.typingValue) {
+			if (event.isConfirmation()) {
+				this.commitTyped();
+				return true;
+			}
+			if (event.isEscape()) {
+				this.typingValue = false;
+				this.typedBuffer = "";
+				return true;
+			}
+			if (event.key() == InputConstants.KEY_BACKSPACE && !this.typedBuffer.isEmpty()) {
+				this.typedBuffer = this.typedBuffer.substring(0, this.typedBuffer.length() - 1);
+				return true;
+			}
+			return true;
 		}
 
 		if (event.isLeft() || event.isRight()) {

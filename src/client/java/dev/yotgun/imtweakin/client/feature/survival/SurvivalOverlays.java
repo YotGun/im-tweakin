@@ -1,8 +1,8 @@
 package dev.yotgun.imtweakin.client.feature.survival;
 
 import dev.yotgun.imtweakin.client.config.Modules;
-import dev.yotgun.imtweakin.client.mixin.BlockItemInvoker;
 import dev.yotgun.imtweakin.client.mixin.BeaconBlockEntityAccessor;
+import dev.yotgun.imtweakin.client.mixin.BlockItemInvoker;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -11,22 +11,60 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.vehicle.boat.AbstractChestBoat;
+import net.minecraft.world.entity.vehicle.minecart.MinecartChest;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.EnderpearlItem;
+import net.minecraft.world.item.FishingRodItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ProjectileWeaponItem;
+import net.minecraft.world.item.ShieldItem;
+import net.minecraft.world.item.SnowballItem;
+import net.minecraft.world.item.ThrowablePotionItem;
+import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.BellBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.CakeBlock;
+import net.minecraft.world.level.block.CandleBlock;
+import net.minecraft.world.level.block.ComparatorBlock;
+import net.minecraft.world.level.block.DaylightDetectorBlock;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.FlowerPotBlock;
+import net.minecraft.world.level.block.JukeboxBlock;
+import net.minecraft.world.level.block.LecternBlock;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.NoteBlock;
+import net.minecraft.world.level.block.RepeaterBlock;
+import net.minecraft.world.level.block.RespawnAnchorBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.ChiseledBookShelfBlockEntity;
+import net.minecraft.world.level.block.entity.CrafterBlockEntity;
+import net.minecraft.world.level.block.entity.DecoratedPotBlockEntity;
 import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import net.minecraft.world.level.block.entity.EnderChestBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
+import net.minecraft.world.level.block.entity.vault.VaultBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -109,7 +147,13 @@ public final class SurvivalOverlays {
 			|| blockEntity instanceof ShulkerBoxBlockEntity
 			|| blockEntity instanceof EnderChestBlockEntity
 			|| blockEntity instanceof HopperBlockEntity
-			|| blockEntity instanceof DispenserBlockEntity; // also droppers
+			|| blockEntity instanceof DispenserBlockEntity // also droppers
+			|| blockEntity instanceof AbstractFurnaceBlockEntity // furnace, smoker, blast furnace
+			|| blockEntity instanceof CrafterBlockEntity
+			|| blockEntity instanceof BrewingStandBlockEntity
+			|| blockEntity instanceof ChiseledBookShelfBlockEntity
+			|| blockEntity instanceof DecoratedPotBlockEntity
+			|| blockEntity instanceof VaultBlockEntity;
 	}
 
 	/** Called while the level is extracted for rendering, with the other world overlays. */
@@ -136,6 +180,15 @@ public final class SurvivalOverlays {
 				AABB box = shape.isEmpty() ? new AABB(pos) : shape.bounds().move(pos);
 				// Through walls, so chests behind a wall can be found.
 				Gizmos.cuboid(box, style).setAlwaysOnTop();
+			}
+
+			// Also highlight chest minecarts and chest boats within container range.
+			if (minecraft.player != null) {
+				double range = Modules.CONTAINER_HIGHLIGHT_RANGE.get();
+				AABB area = minecraft.player.getBoundingBox().inflate(range);
+				for (Entity entity : level.getEntities((Entity) null, area, e -> e instanceof MinecartChest || e instanceof AbstractChestBoat)) {
+					Gizmos.cuboid(entity.getBoundingBox(), style).setAlwaysOnTop();
+				}
 			}
 		}
 
@@ -172,8 +225,13 @@ public final class SurvivalOverlays {
 		}
 
 		InteractionHand hand = InteractionHand.MAIN_HAND;
-		ItemStack stack = player.getMainHandItem();
+		ItemStack mainStack = player.getMainHandItem();
+		ItemStack stack = mainStack;
 		if (!(stack.getItem() instanceof BlockItem)) {
+			// If mainhand holds a right-click usable item (food, bow, shield, bucket, tool transformer, etc.), offhand won't place.
+			if (hasMainhandRightClickAction(mainStack)) {
+				return;
+			}
 			hand = InteractionHand.OFF_HAND;
 			stack = player.getOffhandItem();
 			if (!(stack.getItem() instanceof BlockItem)) {
@@ -181,9 +239,9 @@ public final class SurvivalOverlays {
 			}
 		}
 
-		// Right-clicking a block that opens or does something (a chest, a door) wouldn't place anything.
+		// Right-clicking an interactive block (chest, door, trapdoor, button, lever, bed, note block, etc.) wouldn't place anything.
 		BlockState clicked = level.getBlockState(hit.getBlockPos());
-		if (!player.isSecondaryUseActive() && clicked.getMenuProvider(level, hit.getBlockPos()) != null) {
+		if (!player.isSecondaryUseActive() && isInteractiveBlock(level, hit.getBlockPos(), clicked)) {
 			return;
 		}
 
@@ -206,15 +264,74 @@ public final class SurvivalOverlays {
 		}
 
 		float opacity = Modules.PLACEMENT_PREVIEW_OPACITY.getFloat();
+		GizmoStyle style = GizmoStyle.strokeAndFill(ARGB.white(opacity), 1.5F, ARGB.white(opacity * 0.5F));
+
+		// Also outline the second half of 2-block items (doors and beds).
+		if (state.getBlock() instanceof DoorBlock) {
+			BlockPos upperPos = pos.above();
+			BlockState upper = state.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER);
+			VoxelShape upperShape = upper.getShape(level, upperPos);
+			for (AABB box : upperShape.toAabbs()) {
+				Gizmos.cuboid(box.move(upperPos), style);
+			}
+		} else if (state.getBlock() instanceof BedBlock) {
+			Direction facing = state.getValue(BedBlock.FACING);
+			BlockPos headPos = pos.relative(facing);
+			VoxelShape headShape = state.getShape(level, headPos);
+			for (AABB box : headShape.toAabbs()) {
+				Gizmos.cuboid(box.move(headPos), style);
+			}
+		}
+
 		if (PlacementGhost.set(level, state, pos, opacity)) {
 			return;
 		}
 
 		// Blocks drawn by a block entity renderer (chests, signs) have no model to show, so outline their shape.
-		GizmoStyle style = GizmoStyle.strokeAndFill(ARGB.white(opacity), 1.5F, ARGB.white(opacity * 0.5F));
 		for (AABB box : shape.toAabbs()) {
 			Gizmos.cuboid(box.move(pos), style);
 		}
+	}
+
+	private static boolean isInteractiveBlock(final ClientLevel level, final BlockPos pos, final BlockState state) {
+		if (state.getMenuProvider(level, pos) != null) {
+			return true;
+		}
+		Block block = state.getBlock();
+		return block instanceof DoorBlock
+			|| block instanceof TrapDoorBlock
+			|| block instanceof FenceGateBlock
+			|| block instanceof ButtonBlock
+			|| block instanceof LeverBlock
+			|| block instanceof BedBlock
+			|| block instanceof NoteBlock
+			|| block instanceof BellBlock
+			|| block instanceof RepeaterBlock
+			|| block instanceof ComparatorBlock
+			|| block instanceof DaylightDetectorBlock
+			|| block instanceof CandleBlock
+			|| block instanceof CakeBlock
+			|| block instanceof RespawnAnchorBlock
+			|| block instanceof JukeboxBlock
+			|| block instanceof LecternBlock
+			|| block instanceof FlowerPotBlock;
+	}
+
+	private static boolean hasMainhandRightClickAction(final ItemStack stack) {
+		if (stack.isEmpty()) {
+			return false;
+		}
+		Item item = stack.getItem();
+		return stack.has(DataComponents.CONSUMABLE)
+			|| stack.has(DataComponents.BLOCK_TRANSFORMER)
+			|| item instanceof ProjectileWeaponItem
+			|| item instanceof ShieldItem
+			|| item instanceof TridentItem
+			|| item instanceof BucketItem
+			|| item instanceof FishingRodItem
+			|| item instanceof EnderpearlItem
+			|| item instanceof SnowballItem
+			|| item instanceof ThrowablePotionItem;
 	}
 
 	private record Beacon(BlockPos pos, int levels) {

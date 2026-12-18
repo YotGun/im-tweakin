@@ -11,11 +11,11 @@ import dev.yotgun.imtweakin.client.feature.Autoclicker;
 import dev.yotgun.imtweakin.client.feature.CameraControl;
 import dev.yotgun.imtweakin.client.feature.CombatTracker;
 import dev.yotgun.imtweakin.client.feature.DurabilityWarning;
-import dev.yotgun.imtweakin.client.feature.HealthIndicators;
 import dev.yotgun.imtweakin.client.feature.HitColor;
 import dev.yotgun.imtweakin.client.feature.TpsTracker;
 import dev.yotgun.imtweakin.client.feature.VillagerRefresh;
 import dev.yotgun.imtweakin.client.feature.WorldOverlays;
+import dev.yotgun.imtweakin.client.feature.inventory.ClickPacer;
 import dev.yotgun.imtweakin.client.feature.inventory.HotbarSwap;
 import dev.yotgun.imtweakin.client.feature.misc.Automation;
 import dev.yotgun.imtweakin.client.feature.misc.Breadcrumbs;
@@ -32,6 +32,10 @@ import dev.yotgun.imtweakin.client.feature.survival.SprintToggle;
 import dev.yotgun.imtweakin.client.feature.survival.SurvivalOverlays;
 import dev.yotgun.imtweakin.client.feature.survival.UnfocusedSound;
 import dev.yotgun.imtweakin.client.feature.survival.Waypoints;
+import dev.yotgun.imtweakin.client.feature.inventory.recipes.RecipeIndex;
+import dev.yotgun.imtweakin.client.feature.world.OreLight;
+import dev.yotgun.imtweakin.client.feature.world.ResourceWatcher;
+import dev.yotgun.imtweakin.client.feature.world.TweakedBlockModel;
 import dev.yotgun.imtweakin.client.gui.EntryPoints;
 import dev.yotgun.imtweakin.client.gui.SeedMapScreen;
 import dev.yotgun.imtweakin.client.gui.menu.TweakinScreen;
@@ -109,12 +113,26 @@ public final class ImTweakinClient implements ClientModInitializer {
 		);
 		ItemTooltipCallback.EVENT.register(TooltipExtras::append);
 		ClientTooltipComponentCallback.EVENT.register(TooltipPreviews::create);
-		ClientPlayConnectionEvents.JOIN.register((handler, sender, minecraft) -> InventorySort.clearCache());
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, minecraft) -> {
+			InventorySort.clearCache();
+			ClickPacer.clear();
+		});
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, minecraft) -> {
+			ClickPacer.clear();
+			SlotLocks.clearSession();
+			DataStore.flush();
+			dev.yotgun.imtweakin.client.hud.element.PickupHud.clear();
+			RecipeIndex.clear();
+		});
+
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> DataStore.shutdown());
 
 		AutoReconnect.init();
 		HudManager.init();
 		EntryPoints.init();
 		SeedMaps.init();
+		TweakedBlockModel.register();
+		OreLight.register();
 
 		ClientTickEvents.END_CLIENT_TICK.register(minecraft -> {
 			while (openMenuKey.consumeClick()) {
@@ -164,7 +182,6 @@ public final class ImTweakinClient implements ClientModInitializer {
 			HitColor.tick(minecraft);
 			CombatTracker.tick(minecraft);
 			TpsTracker.tick(minecraft);
-			HealthIndicators.tick(minecraft);
 			DurabilityWarning.tick(minecraft);
 			PotionHud.tick(minecraft);
 			AutoReplant.tick(minecraft);
@@ -172,6 +189,8 @@ public final class ImTweakinClient implements ClientModInitializer {
 			Autoclicker.tick(minecraft);
 			DeathCoords.tick(minecraft);
 			SlotLocks.tick(minecraft);
+			DataStore.tick();
+			ClickPacer.tick(minecraft);
 			SprintToggle.tick(minecraft);
 			UnfocusedSound.tick(minecraft);
 			AutoReconnect.tick(minecraft);
@@ -180,6 +199,7 @@ public final class ImTweakinClient implements ClientModInitializer {
 			Breadcrumbs.tick(minecraft);
 			Automation.tick(minecraft);
 			AutoTotem.tick(minecraft);
+			ResourceWatcher.tick(minecraft);
 		});
 	}
 }

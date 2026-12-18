@@ -63,8 +63,12 @@ public final class SwitchWidget extends UiWidget {
 		// A very light accent would hide a white knob, so the knob turns dark on light accents.
 		int knobOn = Theme.luminance(accent) > 0.75F ? 0xFF1A1C20 : Theme.KNOB;
 		int knobColor = active ? Theme.mix(Theme.KNOB, knobOn, on) : Theme.TEXT_DISABLED;
-		int knobX = x + 2 + Math.round(Anim.ease(on) * (TRACK_W - 4 - KNOB));
-		Draw.round(graphics, knobX, y + 2, KNOB, KNOB, knobColor, 2);
+		// Sub-pixel float translation without double-easing (on is already exponentially eased by Anim).
+		float knobOffset = on * (TRACK_W - 4 - KNOB);
+		graphics.pose().pushMatrix();
+		graphics.pose().translate(x + 2.0F + knobOffset, y + 2.0F);
+		Draw.round(graphics, 0, 0, KNOB, KNOB, knobColor, 2);
+		graphics.pose().popMatrix();
 	}
 
 	@Override

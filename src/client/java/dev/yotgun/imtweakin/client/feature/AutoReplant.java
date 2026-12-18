@@ -1,6 +1,7 @@
 package dev.yotgun.imtweakin.client.feature;
 
 import dev.yotgun.imtweakin.client.config.Modules;
+import dev.yotgun.imtweakin.client.feature.inventory.ClickPacer;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -26,13 +27,15 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class AutoReplant {
 	/** Ticks to keep trying, for example while the server catches up. */
-	private static final int RETRY_TICKS = 5;
-	private static final double MAX_DISTANCE_SQ = 6.0 * 6.0;
+	private static final int RETRY_TICKS = 8;
+	/** Vanilla survival block-interaction reach (4.5 blocks), avoiding reach AC flags. */
+	private static final double MAX_DISTANCE_SQ = 4.5 * 4.5;
 
 	private record Pending(BlockPos pos, BlockState state, Item seed, int ticksLeft) {
 	}
 
 	private static final List<Pending> PENDING = new ArrayList<>();
+	private static int compatCooldown;
 
 	private AutoReplant() {
 	}
@@ -64,16 +67,36 @@ public final class AutoReplant {
 			return;
 		}
 
+		if (compatCooldown > 0) {
+			compatCooldown--;
+			return;
+		}
+
+		int plantedThisTick = 0;
 		for (int i = PENDING.size() - 1; i >= 0; i--) {
 			Pending pending = PENDING.get(i);
-			boolean done = !level.getBlockState(pending.pos()).isAir()
-				|| minecraft.player.distanceToSqr(Vec3.atCenterOf(pending.pos())) > MAX_DISTANCE_SQ
-				|| plant(minecraft, pending);
+			boolean alreadyFilled = !level.getBlockState(pending.pos()).isAir();
+			boolean tooFar = minecraft.player.distanceToSqr(Vec3.atCenterOf(pending.pos())) > MAX_DISTANCE_SQ;
+			boolean done = alreadyFilled || tooFar;
+			if (!done) {
+				if (ClickPacer.isServerCompat() && plantedThisTick >= 1) {
+					continue;
+				}
+				done = plant(minecraft, pending);
+				if (done) {
+					plantedThisTick++;
+				}
+			}
+
 			if (done || pending.ticksLeft() <= 1) {
 				PENDING.remove(i);
 			} else {
 				PENDING.set(i, new Pending(pending.pos(), pending.state(), pending.seed(), pending.ticksLeft() - 1));
 			}
+		}
+
+		if (plantedThisTick > 0 && ClickPacer.isServerCompat()) {
+			compatCooldown = ClickPacer.clickDelayTicks();
 		}
 	}
 

@@ -1,5 +1,7 @@
 package dev.yotgun.imtweakin.client.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.yotgun.imtweakin.client.feature.ParticleFilter;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.ParticleEngine;
@@ -22,7 +24,7 @@ abstract class ParticleEngineMixin {
 	@Final
 	private RandomSource random;
 
-	/** True while createParticle runs, so particles it adds (e.g. running dust) are not counted as block breaking. */
+	/** True while createParticle adds its particle, guarded by try/finally so exceptions never leave it stuck true. */
 	@Unique
 	private boolean imtweakin$creatingByType;
 
@@ -33,14 +35,17 @@ abstract class ParticleEngineMixin {
 	) {
 		if (!ParticleFilter.keep(options.getType(), this.random)) {
 			cir.setReturnValue(null);
-		} else {
-			this.imtweakin$creatingByType = true;
 		}
 	}
 
-	@Inject(method = "createParticle", at = @At("RETURN"))
-	private void imtweakin$doneCreating(final CallbackInfoReturnable<Particle> cir) {
-		this.imtweakin$creatingByType = false;
+	@WrapOperation(method = "createParticle", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/particle/ParticleEngine;add(Lnet/minecraft/client/particle/Particle;)V"))
+	private void imtweakin$markCreatingByType(final ParticleEngine engine, final Particle particle, final Operation<Void> original) {
+		this.imtweakin$creatingByType = true;
+		try {
+			original.call(engine, particle);
+		} finally {
+			this.imtweakin$creatingByType = false;
+		}
 	}
 
 	/** Block-breaking and mining particles are added directly by ClientLevel, not through createParticle. */

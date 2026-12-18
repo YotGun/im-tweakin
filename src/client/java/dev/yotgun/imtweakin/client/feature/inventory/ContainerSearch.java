@@ -8,6 +8,7 @@ import java.util.Map;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.Holder;
@@ -22,14 +23,16 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 import org.jspecify.annotations.Nullable;
 
 /**
- * #59 Container search: a search box in the title row of chests, barrels, shulker boxes, dispensers and
- * hoppers. Slots whose item doesn't match are darkened. Matches the item name, its ID and its enchantments.
+ * #59 Container search: sits cleanly above the top-right edge of container screens so it never overlaps long or
+ * renamed chest titles, with a quick clear button and Ctrl+F focus shortcut.
  */
 public final class ContainerSearch {
-	private static final int WIDTH = 80;
+	private static final int WIDTH = 84;
+	private static final int CLEAR_W = 12;
 	/** Kept across re-inits (resizing the window) of the same screen, cleared when it closes. */
 	private static String query = "";
 	private static @Nullable EditBox box;
+	private static @Nullable Button clearButton;
 	/** Per slot: the stack the result was worked out for, and the result. Avoids building strings every frame. */
 	private static final Map<Slot, Match> CACHE = new IdentityHashMap<>();
 	private static String cachedQuery = "";
@@ -39,6 +42,7 @@ public final class ContainerSearch {
 
 	public static void add(final AbstractContainerScreen<?> screen, final Minecraft minecraft) {
 		box = null;
+		clearButton = null;
 		if (!Modules.CONTAINER_SEARCH.enabled() || !InventorySort.sortableContainer(screen.getMenu())) {
 			return;
 		}
@@ -48,22 +52,50 @@ public final class ContainerSearch {
 		search.setMaxLength(50);
 		search.setHint(Component.translatable("imtweakin.search.hint").withStyle(ChatFormatting.DARK_GRAY));
 		search.setValue(query);
-		search.setResponder(value -> query = value);
+		Button clear = Button.builder(Component.literal("×"), b -> {
+			search.setValue("");
+			query = "";
+			b.setVisible(false);
+		}).bounds(0, 0, CLEAR_W, 12).build();
+		clear.setVisible(!query.isEmpty());
+		search.setResponder(value -> {
+			query = value;
+			clear.setVisible(!value.isEmpty());
+		});
 		box = search;
+		clearButton = clear;
 		position(access);
-		net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(search);
+		var widgets = net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen);
+		widgets.add(search);
+		widgets.add(clear);
 	}
 
-	/** Keeps the box in the right corner of the title row, even if the screen moves. */
+	/** Focuses the search box (e.g. via Ctrl+F). */
+	public static boolean focus() {
+		if (box == null) {
+			return false;
+		}
+		box.setFocused(true);
+		return true;
+	}
+
+	/** Places the search bar neatly above the container's top-right edge so it never overlaps long chest titles. */
 	public static void position(final AbstractContainerScreenAccessor screen) {
 		if (box != null) {
-			box.setPosition(screen.imtweakin$leftPos() + screen.imtweakin$imageWidth() - 7 - WIDTH, screen.imtweakin$topPos() + 3);
+			int right = screen.imtweakin$leftPos() + screen.imtweakin$imageWidth();
+			int y = screen.imtweakin$topPos() >= 15 ? screen.imtweakin$topPos() - 14 : screen.imtweakin$topPos() + 3;
+			int x = right - WIDTH - (clearButton != null ? CLEAR_W + 1 : 0);
+			box.setPosition(x, y);
+			if (clearButton != null) {
+				clearButton.setPosition(x + WIDTH + 1, y);
+			}
 		}
 	}
 
 	public static void closed() {
 		query = "";
 		box = null;
+		clearButton = null;
 		CACHE.clear();
 	}
 

@@ -6,6 +6,8 @@ import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.function.BooleanSupplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -18,11 +20,15 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
 
 /**
  * #51 Inventory sorting: merges stacks and sorts either the opened container or the player's main inventory
  * (the hotbar is left alone), using normal slot clicks. Locked slots (#53) are skipped.
+ *
+ * <p>In Server Compatibility mode, clicks are paced one at a time via {@link ClickPacer} instead of bursting all
+ * packets in a single tick. Also detects server plugin GUIs and validates {@code mayPickup}/{@code mayPlace}.
  */
 public final class InventorySort {
 	/** Safety limit so a server that rejects clicks can never make this loop forever. */
@@ -32,9 +38,48 @@ public final class InventorySort {
 	private InventorySort() {
 	}
 
-	/** Whether the container part of this menu is plain storage that can be sorted. */
+	/** Whether the container part of this menu is plain storage that can be sorted (skipping plugin menus). */
 	public static boolean sortableContainer(final AbstractContainerMenu menu) {
-		return menu instanceof ChestMenu || menu instanceof ShulkerBoxMenu || menu instanceof DispenserMenu || menu instanceof HopperMenu;
+		if (!(menu instanceof ChestMenu || menu instanceof ShulkerBoxMenu || menu instanceof DispenserMenu || menu instanceof HopperMenu)) {
+			return false;
+		}
+
+		// Heuristic: custom server plugin GUIs typically pad borders with unnamed/custom stained glass panes or barriers
+		// in a ChestMenu. If >= 35% of non-empty container slots are stained glass panes / barriers with custom names,
+		// avoid scrambling a server menu.
+		if (menu instanceof ChestMenu) {
+			int nonEmpty = 0;
+			int uiDecor = 0;
+			for (Slot slot : menu.slots) {
+				if (Slots.isContainerStorage(slot) && slot.getSection() == Slot.Section.CONTAINER && slot.hasItem()) {
+					nonEmpty++;
+					ItemStack stack = slot.getItem();
+					if (isLikelyGuiDecor(stack)) {
+						uiDecor++;
+					}
+				}
+			}
+			if (nonEmpty >= 4 && uiDecor * 3 >= nonEmpty) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	private static boolean isLikelyGuiDecor(final ItemStack stack) {
+		Item item = stack.getItem();
+		if (item == Items.BARRIER || item == Items.STRUCTURE_VOID) {
+			return true;
+		}
+
+		String path = BuiltInRegistries.ITEM.getKey(item).getPath();
+		if (path.endsWith("_stained_glass_pane") || path.equals("glass_pane")) {
+			String name = stack.getHoverName().getString().trim();
+			return name.isEmpty() || !stack.getHoverName().equals(item.getName(stack));
+		}
+
+		return false;
 	}
 
 	/**
@@ -58,7 +103,11 @@ public final class InventorySort {
 	}
 
 	public static void sort(final Minecraft minecraft, final AbstractContainerMenu menu, final boolean container) {
-		if (!Modules.INVENTORY_SORT.enabled() || !menu.getCarried().isEmpty()) {
+		if (!Modules.INVENTORY_SORT.enabled() || minecraft.player == null || !menu.getCarried().isEmpty()) {
+			return;
+		}
+
+		if (container && !sortableContainer(menu)) {
 			return;
 		}
 
@@ -76,75 +125,166 @@ public final class InventorySort {
 			return;
 		}
 
-		int[] clicks = {0};
-		merge(minecraft, menu, region, clicks);
-		arrange(minecraft, menu, region, clicks);
+		SortSession session = new SortSession(minecraft, menu, region, comparator(minecraft));
+		ClickPacer.enqueueTask(menu.containerId, session);
 	}
 
-	/** Fills partial stacks from later stacks of the same item, so each item ends with at most one partial stack. */
-	private static void merge(final Minecraft minecraft, final AbstractContainerMenu menu, final List<Slot> region, final int[] clicks) {
-		for (int i = 0; i < region.size(); i++) {
-			Slot target = region.get(i);
-			for (int j = i + 1; j < region.size(); j++) {
-				ItemStack stack = target.getItem();
-				if (stack.isEmpty() || stack.getCount() >= target.getMaxStackSize(stack) || clicks[0] > MAX_CLICKS) {
-					break;
-				}
+	/**
+	 * Stateful 1-click-per-step sorting session. Runs synchronously when Server Compatibility is off, or one
+	 * server-safe click per cadence interval when Server Compatibility is on.
+	 */
+	private static final class SortSession implements BooleanSupplier {
+		private final Minecraft minecraft;
+		private final AbstractContainerMenu menu;
+		private final List<Slot> region;
+		private final Comparator<ItemStack> comparator;
+		private int clicks;
+		private boolean merging = true;
+		private int mergeI;
+		private int mergeJ = 1;
+		private @Nullable List<ItemStack> sorted;
+		private int arrangeI;
 
-				Slot source = region.get(j);
-				if (!ItemStack.isSameItemSameComponents(stack, source.getItem()) || !source.mayPickup(minecraft.player)) {
+		// Multi-click atomic swap micro-state (0 = idle, 1 = clicked source, 2 = clicked target, need put-back)
+		private int swapStage;
+		private @Nullable Slot pendingSource;
+		private @Nullable Slot pendingTarget;
+
+		SortSession(final Minecraft minecraft, final AbstractContainerMenu menu, final List<Slot> region, final Comparator<ItemStack> comparator) {
+			this.minecraft = minecraft;
+			this.menu = menu;
+			this.region = region;
+			this.comparator = comparator;
+		}
+
+		@Override
+		public boolean getAsBoolean() {
+			// The click limit only applies between swaps: stopping halfway would leave an item on the cursor.
+			if (this.minecraft.player == null || this.minecraft.player.containerMenu != this.menu
+				|| this.swapStage == 0 && this.clicks >= MAX_CLICKS) {
+				return false;
+			}
+
+			// Continue an in-progress 2- or 3-click swap first so the cursor never gets left holding an item.
+			if (this.swapStage == 1 && this.pendingTarget != null && this.pendingSource != null) {
+				this.doClick(this.pendingTarget);
+				this.swapStage = 2;
+				return true;
+			}
+
+			if (this.swapStage == 2 && this.pendingSource != null) {
+				this.swapStage = 0;
+				Slot source = this.pendingSource;
+				this.pendingSource = null;
+				this.pendingTarget = null;
+				if (!this.menu.getCarried().isEmpty()) {
+					this.doClick(source);
+					// If the server refused the put-back, stop rather than scramble items.
+					return this.menu.getCarried().isEmpty();
+				}
+				// Carried is already empty; fall through to advance to the next click.
+			}
+
+			if (!this.menu.getCarried().isEmpty()) {
+				return false;
+			}
+
+			if (this.merging) {
+				if (this.stepMerge()) {
+					return true;
+				}
+				this.merging = false;
+				this.buildSortedTarget();
+			}
+
+			return this.stepArrange();
+		}
+
+		private boolean stepMerge() {
+			while (this.mergeI < this.region.size()) {
+				Slot target = this.region.get(this.mergeI);
+				ItemStack stack = target.getItem();
+				if (stack.isEmpty() || stack.getCount() >= target.getMaxStackSize(stack)) {
+					this.mergeI++;
+					this.mergeJ = this.mergeI + 1;
 					continue;
 				}
 
-				click(minecraft, menu, source, clicks);
-				click(minecraft, menu, target, clicks);
-				if (!menu.getCarried().isEmpty()) {
-					click(minecraft, menu, source, clicks);
+				while (this.mergeJ < this.region.size()) {
+					Slot source = this.region.get(this.mergeJ++);
+					ItemStack sourceStack = source.getItem();
+					if (ItemStack.isSameItemSameComponents(stack, sourceStack)
+						&& source.mayPickup(this.minecraft.player)
+						&& target.mayPlace(sourceStack)) {
+						this.startSwap(source, target);
+						return true;
+					}
+				}
+
+				this.mergeI++;
+				this.mergeJ = this.mergeI + 1;
+			}
+
+			return false;
+		}
+
+		private void buildSortedTarget() {
+			List<ItemStack> items = new ArrayList<>();
+			for (Slot slot : this.region) {
+				if (!slot.getItem().isEmpty()) {
+					items.add(slot.getItem().copy());
 				}
 			}
-		}
-	}
-
-	/** Moves stacks into their sorted place by swapping them through the cursor. */
-	private static void arrange(final Minecraft minecraft, final AbstractContainerMenu menu, final List<Slot> region, final int[] clicks) {
-		List<ItemStack> sorted = new ArrayList<>();
-		for (Slot slot : region) {
-			if (!slot.getItem().isEmpty()) {
-				sorted.add(slot.getItem().copy());
-			}
+			items.sort(this.comparator);
+			this.sorted = items;
+			this.arrangeI = 0;
 		}
 
-		sorted.sort(comparator(minecraft));
-		for (int i = 0; i < sorted.size() && clicks[0] < MAX_CLICKS; i++) {
-			ItemStack wanted = sorted.get(i);
-			Slot target = region.get(i);
-			if (same(target.getItem(), wanted)) {
-				continue;
+		private boolean stepArrange() {
+			if (this.sorted == null) {
+				return false;
 			}
 
-			Slot source = null;
-			for (int j = i + 1; j < region.size(); j++) {
-				if (same(region.get(j).getItem(), wanted)) {
-					source = region.get(j);
-					break;
+			while (this.arrangeI < this.sorted.size()) {
+				int i = this.arrangeI++;
+				ItemStack wanted = this.sorted.get(i);
+				Slot target = this.region.get(i);
+				if (same(target.getItem(), wanted)) {
+					continue;
 				}
+
+				Slot source = null;
+				for (int j = i + 1; j < this.region.size(); j++) {
+					if (same(this.region.get(j).getItem(), wanted)) {
+						source = this.region.get(j);
+						break;
+					}
+				}
+
+				if (source == null
+					|| !source.mayPickup(this.minecraft.player)
+					|| !target.mayPlace(source.getItem())
+					|| (!target.getItem().isEmpty() && (!target.mayPickup(this.minecraft.player) || !source.mayPlace(target.getItem())))) {
+					continue;
+				}
+
+				this.startSwap(source, target);
+				return true;
 			}
 
-			if (source == null || !source.mayPickup(minecraft.player)) {
-				continue;
-			}
+			return false;
+		}
 
-			// Pick up the wanted stack, swap it with whatever is in the target slot, and put that down where it came from.
-			click(minecraft, menu, source, clicks);
-			click(minecraft, menu, target, clicks);
-			if (!menu.getCarried().isEmpty()) {
-				click(minecraft, menu, source, clicks);
-			}
+		private void startSwap(final Slot source, final Slot target) {
+			this.pendingSource = source;
+			this.pendingTarget = target;
+			this.swapStage = 1;
+			this.doClick(source);
+		}
 
-			if (!menu.getCarried().isEmpty()) {
-				// Something went wrong (e.g. the server refused a click); stop rather than shuffle items around.
-				return;
-			}
+		private void doClick(final Slot slot) {
+			Slots.click(this.minecraft, this.menu, slot.index, 0, ContainerInput.PICKUP);
+			this.clicks++;
 		}
 	}
 
@@ -153,13 +293,8 @@ public final class InventorySort {
 		return !stack.isEmpty() && stack.getCount() == wanted.getCount() && ItemStack.isSameItemSameComponents(stack, wanted);
 	}
 
-	private static void click(final Minecraft minecraft, final AbstractContainerMenu menu, final Slot slot, final int[] clicks) {
-		Slots.click(minecraft, menu, slot.index, 0, ContainerInput.PICKUP);
-		clicks[0]++;
-	}
-
 	private static Comparator<ItemStack> comparator(final Minecraft minecraft) {
-		Comparator<ItemStack> byName = Comparator.comparing(stack -> stack.getHoverName().getString());
+		Comparator<ItemStack> byName = Comparator.comparing(stack -> stack.getHoverName().getString().toLowerCase(Locale.ROOT));
 		Comparator<ItemStack> creative = Comparator.<ItemStack>comparingInt(stack -> creativeIndex(minecraft, stack.getItem())).thenComparing(byName);
 		Comparator<ItemStack> order = switch (Modules.INVENTORY_SORT_ORDER.get()) {
 			case CREATIVE_ORDER -> creative;

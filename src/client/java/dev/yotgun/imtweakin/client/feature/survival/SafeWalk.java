@@ -2,6 +2,7 @@ package dev.yotgun.imtweakin.client.feature.survival;
 
 import dev.yotgun.imtweakin.client.config.Choices.SafeWalkMode;
 import dev.yotgun.imtweakin.client.config.Modules;
+import dev.yotgun.imtweakin.client.feature.inventory.ClickPacer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
@@ -10,28 +11,33 @@ import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Safe Walk in Sneak mode: holds sneak for you while the way you are walking would take you off the edge of a
- * block, so vanilla's own sneaking stops you there (and you slow down, like a real sneak). Walk away from the edge
- * and sneak lets go again. Stop mode is {@code PlayerSafeWalkMixin}.
+ * Safe Walk in Sneak mode (and Stop mode when Server Compatibility is on): holds sneak for you while walking
+ * toward an edge. Uses multi-step lookahead + axis checks so 1-block holes are never skipped, and a short
+ * un-sneak hold delay so diagonal edges don't flicker.
  */
 public final class SafeWalk {
-	/** How far ahead of this tick's movement to look, so sneak is on before the step that would go over. */
-	private static final double LOOK_AHEAD = 1.5;
 	/** Roughly how far the movement keys push the player in one tick. */
 	private static final double INPUT_PUSH = 0.15;
+	/** Ticks to keep sneaking after leaving an edge so diagonal walking doesn't rapidly toggle sneak. */
+	private static final int UNSNEAK_HOLD_TICKS = 3;
+	private static int holdTicks;
 
 	private SafeWalk() {
 	}
 
 	/** Whether sneak should be pressed this tick; {@code move} is the movement keys (x left, y forward). */
 	public static boolean shouldSneak(final Vec2 move) {
-		if (!Modules.SAFE_WALK.enabled() || !Modules.SAFE_WALK_MODE.is(SafeWalkMode.SNEAK)) {
+		boolean active = Modules.SAFE_WALK.enabled()
+			&& (Modules.SAFE_WALK_MODE.is(SafeWalkMode.SNEAK) || ClickPacer.isServerCompat());
+		if (!active) {
+			holdTicks = 0;
 			return false;
 		}
 
 		LocalPlayer player = Minecraft.getInstance().player;
 		if (player == null || !player.onGround() || player.getAbilities().flying || player.isPassenger() || player.isInWater()
 			|| player.onClimbable()) {
+			holdTicks = 0;
 			return false;
 		}
 
@@ -47,11 +53,32 @@ public final class SafeWalk {
 			dz += (move.y * cos + move.x * sin) * INPUT_PUSH;
 		}
 
-		if (dx == 0.0 && dz == 0.0) {
+		if (Math.abs(dx) < 1.0E-4 && Math.abs(dz) < 1.0E-4) {
+			if (holdTicks > 0) {
+				holdTicks--;
+				return true;
+			}
 			return false;
 		}
 
-		return canFall(player, dx * LOOK_AHEAD, dz * LOOK_AHEAD);
+		// Sample multiple steps along the trajectory AND per-axis projections so narrow 1-block holes are caught.
+		boolean nearEdge = canFall(player, dx * 0.4, dz * 0.4)
+			|| canFall(player, dx * 0.85, dz * 0.85)
+			|| canFall(player, dx * 1.35, dz * 1.35)
+			|| (Math.abs(dx) > 1.0E-4 && canFall(player, dx * 1.1, 0.0))
+			|| (Math.abs(dz) > 1.0E-4 && canFall(player, 0.0, dz * 1.1));
+
+		if (nearEdge) {
+			holdTicks = UNSNEAK_HOLD_TICKS;
+			return true;
+		}
+
+		if (holdTicks > 0) {
+			holdTicks--;
+			return true;
+		}
+
+		return false;
 	}
 
 	/** Vanilla's edge test: nothing to stand on within a step down after moving by (dx, dz). */

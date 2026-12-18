@@ -34,6 +34,8 @@ public final class DropdownPicker implements Popup {
 	private final int y;
 	private final int width;
 	private final int height;
+	private final Anim openAnim = new Anim(22.0F, 0.0F);
+	private final Anim scrollAnim = new Anim(20.0F, 0.0F);
 	private int scroll;
 	private int highlighted;
 	private boolean done;
@@ -79,7 +81,9 @@ public final class DropdownPicker implements Popup {
 		if (current >= 0) {
 			this.highlighted = current;
 			this.scroll = Math.clamp(current - MAX_ROWS / 2, 0, this.maxScroll());
+			this.scrollAnim.set(this.scroll * ROW);
 		}
+		this.openAnim.target(1.0F);
 	}
 
 	private void filter() {
@@ -93,6 +97,7 @@ public final class DropdownPicker implements Popup {
 		}
 
 		this.scroll = 0;
+		this.scrollAnim.set(0.0F);
 		this.highlighted = 0;
 	}
 
@@ -118,8 +123,8 @@ public final class DropdownPicker implements Popup {
 			return -1;
 		}
 
-		int row = this.scroll + (int) ((mouseY - this.listY()) / ROW);
-		return row < this.shown.size() ? row : -1;
+		int row = (int) Math.floor((mouseY - this.listY() + this.scrollAnim.peek()) / ROW);
+		return row >= 0 && row < this.shown.size() ? row : -1;
 	}
 
 	private void pick(final int row) {
@@ -132,23 +137,39 @@ public final class DropdownPicker implements Popup {
 	@Override
 	public void render(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY) {
 		graphics.nextStratum();
-		Draw.round(graphics, this.x - 1, this.y + 1, this.width + 2, this.height + 2, 0x50000000, 3);
-		Draw.round(graphics, this.x, this.y, this.width, this.height, 0xFF1A1C21, 3);
-		Draw.outline(graphics, this.x, this.y, this.width, this.height, 0x2EFFFFFF, 2);
+		float open = this.openAnim.get();
+		float scale = 0.96F + 0.04F * open;
+		float cx = this.x + this.width / 2.0F;
+		float cy = this.y + this.height / 2.0F;
+		graphics.pose().pushMatrix();
+		graphics.pose().translate(cx, cy);
+		graphics.pose().scale(scale, scale);
+		graphics.pose().translate(-cx, -cy);
+
+		Draw.round(graphics, this.x - 1, this.y + 1, this.width + 2, this.height + 2, Theme.fade(0x50000000, open), 3);
+		Draw.round(graphics, this.x, this.y, this.width, this.height, Theme.fade(0xFF1A1C21, open), 3);
+		Draw.outline(graphics, this.x, this.y, this.width, this.height, Theme.fade(0x2EFFFFFF, open), 2);
 		this.search.extractRenderState(graphics);
 
 		int listY = this.listY();
+		int listH = this.rows() * ROW;
 		int rowW = this.width - PAD * 2 - (this.maxScroll() > 0 ? 4 : 0);
 		if (this.shown.isEmpty()) {
 			Draw.text(graphics, this.font, Component.translatable("imtweakin.gui.no_results"), this.x + PAD + 3, listY + 2, Theme.TEXT_DISABLED);
 		}
 
+		this.scrollAnim.target(this.scroll * ROW);
+		float scrollPx = this.scrollAnim.get();
+		int firstRow = Math.max(0, (int) Math.floor(scrollPx / ROW));
+		int lastRow = Math.min(this.shown.size() - 1, firstRow + this.rows() + 1);
+
 		int hovered = this.rowAt(mouseX, mouseY);
 		int check = this.checkWidth();
-		for (int i = 0; i < this.rows() && this.scroll + i < this.shown.size(); i++) {
-			int index = this.scroll + i;
+		graphics.enableScissor(this.x + PAD, listY, this.x + PAD + rowW, listY + listH);
+		for (int index = firstRow; index <= lastRow; index++) {
 			String value = this.shown.get(index);
-			int rowY = listY + i * ROW;
+			float rowYf = listY + index * ROW - scrollPx;
+			int rowY = Math.round(rowYf);
 			if (index == hovered || index == this.highlighted) {
 				Draw.round(graphics, this.x + PAD, rowY, rowW, ROW, index == hovered ? Theme.SURFACE_HOVER : Theme.SURFACE, 2);
 			}
@@ -167,15 +188,19 @@ public final class DropdownPicker implements Popup {
 			Draw.clipped(graphics, this.font, this.dropdown.name(value), this.x + PAD + 3 + check, rowY + 2, rowW - 6 - check,
 				chosen ? Theme.accent() : index == hovered ? Theme.TEXT : Theme.mix(Theme.TEXT_MUTED, Theme.TEXT, 0.4F));
 		}
+		graphics.disableScissor();
 
 		if (this.maxScroll() > 0) {
-			int trackH = this.rows() * ROW;
+			int trackH = listH;
 			int thumbH = Math.max(8, trackH * this.rows() / this.shown.size());
-			int thumbY = listY + (trackH - thumbH) * this.scroll / this.maxScroll();
+			float frac = Math.clamp(scrollPx / (this.maxScroll() * (float) ROW), 0.0F, 1.0F);
+			int thumbY = listY + Math.round((trackH - thumbH) * frac);
 			int barX = this.x + this.width - PAD - 2;
 			graphics.fill(barX, listY, barX + 2, listY + trackH, Theme.TRACK);
 			graphics.fill(barX, thumbY, barX + 2, thumbY + thumbH, Theme.TEXT_MUTED);
 		}
+
+		graphics.pose().popMatrix();
 
 		if (hovered >= 0) {
 			graphics.requestCursor(CursorTypes.POINTING_HAND);

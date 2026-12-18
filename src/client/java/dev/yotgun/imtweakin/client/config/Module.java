@@ -105,9 +105,13 @@ public final class Module {
 		return this.add(new VanillaToggleSetting(this, id, getter, setter));
 	}
 
-	/** Makes this a HUD module. The position is a fraction of the screen (see {@link HudPosition}). */
-	HudPosition hud(final double defaultX, final double defaultY) {
-		HudPosition position = this.add(new HudPosition(this, defaultX, defaultY));
+	/** Makes this a HUD module with a 9-point anchor and pixel offset (see {@link HudPosition}). */
+	HudPosition hud(final HudPosition.Anchor anchor, final int offsetX, final int offsetY) {
+		return this.hud(anchor, offsetX, offsetY, 1.0);
+	}
+
+	HudPosition hud(final HudPosition.Anchor anchor, final int offsetX, final int offsetY, final double defaultScale) {
+		HudPosition position = this.add(new HudPosition(this, anchor, offsetX, offsetY, defaultScale));
 		this.hudPosition = position;
 		return position;
 	}

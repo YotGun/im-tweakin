@@ -61,10 +61,18 @@ abstract class MultiPlayerGameModeMixin {
 		Automation.startBreaking(this.minecraft, pos);
 	}
 
-	/** No Axe Strip: nothing is sent, so the server doesn't strip the block either. The other hand still gets a turn. */
+	/** No Axe Strip & Tool Protection on right-click block uses (hoes, shovels, axes, shears, flint & steel, brush). */
 	@Inject(method = "useItemOn", at = @At("HEAD"), cancellable = true)
 	private void imtweakin$noAxeStrip(final LocalPlayer player, final InteractionHand hand, final BlockHitResult hit, final CallbackInfoReturnable<InteractionResult> cir) {
-		if (NoAxeStrip.blocks(player, hand, hit)) {
+		if (NoAxeStrip.blocks(player, hand, hit) || ToolProtection.blocksBlockUse(this.minecraft, player, hand, hit)) {
+			cir.setReturnValue(InteractionResult.PASS);
+		}
+	}
+
+	/** #67: protect right-click tools in both hands (bows, crossbows, tridents, fishing rods, brushes, shears). */
+	@Inject(method = "useItem", at = @At("HEAD"), cancellable = true)
+	private void imtweakin$protectUseItem(final Player player, final InteractionHand hand, final CallbackInfoReturnable<InteractionResult> cir) {
+		if (ToolProtection.blocksItemUse(this.minecraft, player, hand)) {
 			cir.setReturnValue(InteractionResult.PASS);
 		}
 	}
@@ -96,11 +104,13 @@ abstract class MultiPlayerGameModeMixin {
 		}
 	}
 
-	/** #53: Q does nothing while a locked hotbar slot is selected. */
+	/** #53: Q does nothing while a locked hotbar slot is selected. Also notifies Auto Replenish of manual drops. */
 	@Inject(method = "dropItem", at = @At("HEAD"), cancellable = true)
 	private void imtweakin$lockedDrop(final LocalPlayer player, final boolean all, final CallbackInfo ci) {
 		if (SlotLocks.blocksWorldDrop(player.getInventory())) {
 			ci.cancel();
+			return;
 		}
+		Automation.onManualDropOrSwap();
 	}
 }

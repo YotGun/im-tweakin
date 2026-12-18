@@ -7,11 +7,12 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.hoglin.Hoglin;
 import net.minecraft.world.entity.player.Player;
 
 /**
  * #66 Entity outlines: the vanilla glowing outline (as from a spectral arrow) on dropped items, players, hostile
- * or passive mobs. Players use their team colour, like vanilla glowing.
+ * or passive mobs. Players use their team colour, like vanilla glowing, and invisible players are never revealed.
  */
 public final class EntityOutlines {
 	private static final int ITEM = 0xFFFFFFFF;
@@ -32,10 +33,14 @@ public final class EntityOutlines {
 		}
 
 		if (entity instanceof Player) {
-			return Modules.ENTITY_OUTLINES_PLAYERS.get() && entity != Minecraft.getInstance().player ? ARGB.opaque(entity.getTeamColor()) : 0;
+			Minecraft minecraft = Minecraft.getInstance();
+			if (!Modules.ENTITY_OUTLINES_PLAYERS.get() || entity == minecraft.player || entity.isInvisibleTo(minecraft.player)) {
+				return 0;
+			}
+			return ARGB.opaque(entity.getTeamColor());
 		}
 
-		if (entity instanceof Enemy) {
+		if (entity instanceof Enemy || entity instanceof Hoglin) {
 			return Modules.ENTITY_OUTLINES_HOSTILE.get() ? HOSTILE : 0;
 		}
 

@@ -12,6 +12,7 @@ import dev.yotgun.imtweakin.client.config.Setting;
 import dev.yotgun.imtweakin.client.config.VanillaOptionSetting;
 import dev.yotgun.imtweakin.client.config.VanillaToggleSetting;
 import dev.yotgun.imtweakin.client.feature.survival.Waypoints;
+import dev.yotgun.imtweakin.client.feature.world.Continuity;
 import dev.yotgun.imtweakin.client.feature.survival.Waypoints.Waypoint;
 import dev.yotgun.imtweakin.client.gui.EntryPoints;
 import dev.yotgun.imtweakin.client.gui.HudEditorScreen;
@@ -29,10 +30,12 @@ import dev.yotgun.imtweakin.client.gui.ui.Glyph;
 import dev.yotgun.imtweakin.client.gui.ui.IconButton;
 import dev.yotgun.imtweakin.client.gui.ui.Icons;
 import dev.yotgun.imtweakin.client.gui.ui.KeyBindWidget;
+import dev.yotgun.imtweakin.client.gui.ui.SliderWidget;
 import dev.yotgun.imtweakin.client.gui.ui.SwitchWidget;
 import dev.yotgun.imtweakin.client.gui.ui.TextField;
 import dev.yotgun.imtweakin.client.gui.ui.Theme;
 import dev.yotgun.imtweakin.client.gui.ui.TweakinToast;
+import dev.yotgun.imtweakin.client.gui.ui.Tween;
 import dev.yotgun.imtweakin.client.gui.ui.UiWidget;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -48,6 +51,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -69,8 +73,8 @@ import org.jspecify.annotations.Nullable;
  * </ul>
  */
 public final class TweakinScreen extends Screen {
-	private static final int MAX_WIDTH = 480;
-	private static final int MAX_HEIGHT = 310;
+	private static final int MAX_WIDTH = 600;
+	private static final int MAX_HEIGHT = 380;
 	private static final int HEADER = 30;
 	private static final int PAD = 10;
 	private static final Object PRESET_TOAST = new Object();
@@ -133,11 +137,20 @@ public final class TweakinScreen extends Screen {
 	private @Nullable Popup picker;
 	private @Nullable KeyBindWidget listening;
 	private boolean ignoreSearchChanges;
+	/** Last seen {@link Continuity#changes()}, so the Connected Textures page redraws when an install finishes. */
+	private int continuityChanges = Continuity.changes();
 	private boolean waypointsShown;
 	private @Nullable ScreenRectangle parentCrumb;
 
 	private double scrollTarget;
 	private final Anim scroll = new Anim(18.0F);
+	/** The window opening; closing plays the same curve backwards. */
+	private final Tween openAnim = new Tween(0.18F);
+	private final Anim pageSlide = new Anim(22.0F, 0.0F);
+	/** Set once closing has started: the window shrinks back out before the parent screen is shown. */
+	private boolean closing;
+	private boolean closeQueued;
+	private boolean opened;
 	private int contentHeight;
 	private boolean draggingScrollbar;
 	private double scrollbarGrab;
@@ -241,6 +254,12 @@ public final class TweakinScreen extends Screen {
 		this.chrome.add(this.addWidget(close));
 
 		this.buildPage();
+		if (!this.opened) {
+			// Start the clock now, not when the screen object was made, so a slow first frame can't skip the animation.
+			this.opened = true;
+			this.openAnim.restart();
+		}
+		this.openAnim.play(!this.closing);
 	}
 
 	private void addNav(final NavItem item, final int y, final int rowHeight) {
@@ -262,12 +281,17 @@ public final class TweakinScreen extends Screen {
 		this.clearSearchField();
 		this.beforeSearch = null;
 		this.history.clear();
+		// Slides in from the left, like going Back.
+		this.pageSlide.set(-10.0F);
+		this.pageSlide.target(0.0F);
 		this.show(target, 0.0);
 	}
 
 	/** Goes one level deeper; Back returns here, at the same scroll position. */
 	private void open(final Page target) {
 		this.history.push(new Visit(this.page, this.scrollTarget));
+		this.pageSlide.set(10.0F);
+		this.pageSlide.target(0.0F);
 		this.show(target, 0.0);
 	}
 
@@ -278,6 +302,8 @@ public final class TweakinScreen extends Screen {
 	private void back() {
 		if (!this.history.isEmpty()) {
 			Visit visit = this.history.pop();
+			this.pageSlide.set(-10.0F);
+			this.pageSlide.target(0.0F);
 			this.show(visit.page(), visit.scroll());
 		} else if (this.page instanceof SearchPage) {
 			this.clearSearchField();
@@ -520,6 +546,24 @@ public final class TweakinScreen extends Screen {
 			this.blocks.add(new Blocks.Buttons(actions, false));
 		}
 
+		if (module == Modules.DARK_MODE) {
+			this.blocks.add(new Blocks.Notice(Component.translatable("imtweakin.gui.dark_mode.warning"), Theme.WARNING));
+			List<Component> conflicts = dev.yotgun.imtweakin.client.feature.world.DarkMode.conflicts();
+			if (!conflicts.isEmpty()) {
+				Component names = net.minecraft.network.chat.ComponentUtils.formatList(conflicts, Component.literal(", "));
+				this.blocks.add(new Blocks.Notice(Component.translatable("imtweakin.gui.dark_mode.conflicts", names), Theme.DANGER));
+			}
+		}
+
+		if (module == Modules.CONNECTED_TEXTURES) {
+			this.buildContinuity();
+		}
+
+		if (module == Modules.BETTER_CROSSHAIR) {
+			this.blocks.add(new Blocks.Title(Component.translatable("imtweakin.gui.crosshair_preview")));
+			this.blocks.add(new Blocks.CrosshairPreview());
+		}
+
 		// Settings come in titled groups when a module marks sections (e.g. Main Hand / Offhand).
 		String title = "imtweakin.gui.settings";
 		List<Block> group = new ArrayList<>();
@@ -582,6 +626,53 @@ public final class TweakinScreen extends Screen {
 		}
 	}
 
+	/** Connected Textures hands over to Continuity when it's installed, and offers to install it when it isn't. */
+	private void buildContinuity() {
+		if (Continuity.loaded()) {
+			boolean controllable = Continuity.controllable();
+			this.blocks.add(new Blocks.Notice(Component.translatable(controllable ? "imtweakin.gui.continuity.active" : "imtweakin.gui.continuity.unreachable"),
+				controllable ? Theme.GOOD : Theme.WARNING));
+			return;
+		}
+
+		Continuity.State state = Continuity.state();
+		this.blocks.add(switch (state) {
+			case IDLE, WORKING -> new Blocks.Notice(Component.translatable("imtweakin.gui.continuity.offer"), Theme.accent());
+			case INSTALLED -> new Blocks.Notice(Component.translatable("imtweakin.gui.continuity.installed", Continuity.detail()), Theme.GOOD);
+			case UNAVAILABLE -> new Blocks.Notice(Component.translatable("imtweakin.gui.continuity.unavailable", Continuity.detail()), Theme.WARNING);
+			case FAILED -> new Blocks.Notice(Component.translatable("imtweakin.gui.continuity.failed", Continuity.detail()), Theme.DANGER);
+		});
+
+		List<ButtonWidget> buttons = new ArrayList<>();
+		if (state != Continuity.State.INSTALLED && state != Continuity.State.UNAVAILABLE) {
+			boolean working = state == Continuity.State.WORKING;
+			ButtonWidget install = new ButtonWidget(Component.translatable(working ? "imtweakin.gui.continuity.installing"
+				: state == Continuity.State.FAILED ? "imtweakin.gui.continuity.retry" : "imtweakin.gui.continuity.install"),
+				ButtonWidget.Style.PRIMARY, () -> {
+					Continuity.install();
+					this.refresh();
+				}).glyph(Glyph.PLUS).activeWhen(() -> Continuity.state() != Continuity.State.WORKING);
+			install.setDescription(() -> Component.translatable("imtweakin.gui.continuity.install.desc", Continuity.gameVersion()));
+			buttons.add(install);
+		}
+
+		buttons.add(new ButtonWidget(Component.translatable("imtweakin.gui.continuity.page"), ButtonWidget.Style.SECONDARY,
+			() -> ConfirmLinkScreen.confirmLinkNow(this, Continuity.PAGE, true)).glyph(Glyph.ARROW));
+		this.blocks.add(new Blocks.Buttons(buttons, false));
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		int changes = Continuity.changes();
+		if (changes != this.continuityChanges) {
+			this.continuityChanges = changes;
+			if (this.page instanceof ModulePage(Module module, Object ignored) && module == Modules.CONNECTED_TEXTURES) {
+				this.refresh();
+			}
+		}
+	}
+
 	private @Nullable Block settingRow(final Setting setting) {
 		if (setting.isHidden() || setting instanceof HudPosition) {
 			return null;
@@ -624,6 +715,7 @@ public final class TweakinScreen extends Screen {
 			for (Waypoint waypoint : List.copyOf(waypoints)) {
 				rows.add(new Blocks.WaypointRow(waypoint, () -> {
 					waypoints.remove(waypoint);
+					Waypoints.save(this.minecraft);
 					this.refresh();
 				}));
 			}
@@ -677,8 +769,27 @@ public final class TweakinScreen extends Screen {
 			new Blocks.ActionRow(Component.translatable("imtweakin.gui.preset.reset"), Component.translatable("imtweakin.gui.preset.reset.short"), resetAll)
 		)));
 
-		this.blocks.add(new Blocks.Title(Component.translatable("imtweakin.gui.interface")));
-		this.blocks.add(new Blocks.Card(Modules.INTERFACE.settings().stream().map(this::settingRow).filter(Objects::nonNull).toList()));
+		String sectionTitle = "imtweakin.gui.interface";
+		List<Block> group = new ArrayList<>();
+		for (Setting setting : Modules.INTERFACE.settings()) {
+			Block row = this.settingRow(setting);
+			if (row == null) {
+				continue;
+			}
+			if (setting.section() != null) {
+				if (!group.isEmpty()) {
+					this.blocks.add(new Blocks.Title(Component.translatable(sectionTitle)));
+					this.blocks.add(new Blocks.Card(group));
+					group = new ArrayList<>();
+				}
+				sectionTitle = setting.section();
+			}
+			group.add(row);
+		}
+		if (!group.isEmpty()) {
+			this.blocks.add(new Blocks.Title(Component.translatable(sectionTitle)));
+			this.blocks.add(new Blocks.Card(group));
+		}
 
 		Block menuKey = this.keyRow(KeyMapping.get("key.imtweakin.open_menu"));
 		if (menuKey != null) {
@@ -804,11 +915,22 @@ public final class TweakinScreen extends Screen {
 	@Override
 	protected void extractMenuBackground(final GuiGraphicsExtractor graphics) {
 		// A light dim instead of vanilla's dark menu texture: the blurred world or panorama stays visible around the window.
-		graphics.fill(0, 0, this.width, this.height, 0x66000000);
+		// Fades in and out with the window.
+		int alpha = Math.round(0x66 * Math.clamp(this.openAnim.value(), 0.0F, 1.0F));
+		graphics.fill(0, 0, this.width, this.height, alpha << 24);
 	}
 
 	@Override
 	public void extractRenderState(final GuiGraphicsExtractor graphics) {
+		if (this.closing) {
+			// Input is ignored while closing; just play the window out, then hand over to the parent screen.
+			this.drawWindow(graphics);
+			if (this.openAnim.closed()) {
+				this.queueFinishClose();
+			}
+			return;
+		}
+
 		this.scrollTarget = Math.clamp(this.scrollTarget, 0.0, this.maxScroll());
 		this.scroll.target((float) this.scrollTarget);
 		this.layoutBlocks(this.scroll.get());
@@ -827,6 +949,18 @@ public final class TweakinScreen extends Screen {
 	private void drawWindow(final GuiGraphicsExtractor graphics) {
 		int mouseX = graphics.mouseX();
 		int mouseY = graphics.mouseY();
+		float open = this.openAnim.get();
+		boolean scaling = open < 0.995F;
+		if (scaling) {
+			float s = 0.96F + 0.04F * open;
+			float cx = this.panelX + this.panelW * 0.5F;
+			float cy = this.panelY + this.panelH * 0.5F;
+			graphics.pose().pushMatrix();
+			graphics.pose().translate(cx, cy);
+			graphics.pose().scale(s, s);
+			graphics.pose().translate(-cx, -cy);
+		}
+
 		Draw.round(graphics, this.panelX - 1, this.panelY + 1, this.panelW + 2, this.panelH + 2, 0x40000000, 4);
 		Draw.round(graphics, this.panelX, this.panelY, this.panelW, this.panelH, Theme.PANEL, 4);
 		Draw.round(graphics, this.panelX, this.panelY, this.sidebarW + 4, this.panelH, Theme.SIDEBAR, 4);
@@ -846,7 +980,13 @@ public final class TweakinScreen extends Screen {
 		}
 
 		ScreenRectangle view = this.viewport;
+		float slide = this.pageSlide.get();
+		boolean sliding = Math.abs(slide) > 0.05F;
 		graphics.enableScissor(view.left(), view.top(), view.right(), view.bottom());
+		if (sliding) {
+			graphics.pose().pushMatrix();
+			graphics.pose().translate(slide, 0.0F);
+		}
 		for (Block block : this.blocks) {
 			if (block.y + block.height >= view.top() && block.y <= view.bottom()) {
 				block.draw(graphics, mouseX, mouseY);
@@ -857,6 +997,9 @@ public final class TweakinScreen extends Screen {
 			if (widget.getBottom() >= view.top() && widget.getY() <= view.bottom()) {
 				widget.extractRenderState(graphics);
 			}
+		}
+		if (sliding) {
+			graphics.pose().popMatrix();
 		}
 
 		graphics.disableScissor();
@@ -870,6 +1013,10 @@ public final class TweakinScreen extends Screen {
 			int thumbY = this.thumbY(this.scroll.peek());
 			int color = Theme.fade(Theme.TEXT_MUTED, hovered || this.draggingScrollbar ? 0.7F : 0.3F);
 			Draw.round(graphics, this.scrollbarX(), thumbY, 2, this.thumbHeight(), color, 1);
+		}
+
+		if (scaling) {
+			graphics.pose().popMatrix();
 		}
 	}
 
@@ -910,6 +1057,10 @@ public final class TweakinScreen extends Screen {
 
 	@Override
 	public boolean mouseClicked(final MouseButtonEvent event, final boolean doubleClick) {
+		if (this.closing) {
+			return true;
+		}
+
 		if (this.picker != null) {
 			if (!this.picker.mouseClicked(event, doubleClick) || this.picker.done()) {
 				this.picker = null;
@@ -955,6 +1106,10 @@ public final class TweakinScreen extends Screen {
 
 	@Override
 	public boolean mouseReleased(final MouseButtonEvent event) {
+		if (this.closing) {
+			return true;
+		}
+
 		if (this.picker != null) {
 			this.picker.mouseReleased(event);
 			return true;
@@ -966,6 +1121,10 @@ public final class TweakinScreen extends Screen {
 
 	@Override
 	public boolean mouseDragged(final MouseButtonEvent event, final double dx, final double dy) {
+		if (this.closing) {
+			return true;
+		}
+
 		if (this.picker != null) {
 			this.picker.mouseDragged(event);
 			return true;
@@ -981,6 +1140,10 @@ public final class TweakinScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(final double x, final double y, final double scrollX, final double scrollY) {
+		if (this.closing) {
+			return true;
+		}
+
 		if (this.picker != null) {
 			this.picker.mouseScrolled(x, y, scrollY);
 			return true;
@@ -1000,6 +1163,10 @@ public final class TweakinScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(final KeyEvent event) {
+		if (this.closing) {
+			return true;
+		}
+
 		if (this.listening != null) {
 			KeyBindWidget widget = this.listening;
 			if (event.isEscape()) {
@@ -1032,6 +1199,10 @@ public final class TweakinScreen extends Screen {
 		}
 
 		GuiEventListener focused = this.getFocused();
+		if (focused instanceof SliderWidget slider && slider.isTypingValue()) {
+			return slider.keyPressed(event);
+		}
+
 		boolean typing = focused instanceof EditBox;
 		if (event.hasControlDown() && event.key() == InputConstants.KEY_F && this.search != null) {
 			this.setFocused(this.search);
@@ -1093,6 +1264,10 @@ public final class TweakinScreen extends Screen {
 
 	@Override
 	public boolean charTyped(final CharacterEvent event) {
+		if (this.closing) {
+			return true;
+		}
+
 		if (this.listening != null) {
 			return true;
 		}
@@ -1110,6 +1285,10 @@ public final class TweakinScreen extends Screen {
 			}
 		}
 
+		if (this.getFocused() instanceof SliderWidget slider && slider.isTypingValue()) {
+			return slider.charTyped(event);
+		}
+
 		// Typing anywhere outside a module starts a search.
 		if (!(this.getFocused() instanceof EditBox) && this.searchByTyping() && Character.isLetterOrDigit(event.codepoint())) {
 			this.setFocused(this.search);
@@ -1121,9 +1300,39 @@ public final class TweakinScreen extends Screen {
 
 	// ---- Closing ----
 
+	/** Plays the window out (the reverse of opening), then returns to the parent screen. */
 	@Override
 	public void onClose() {
-		this.minecraft.gui.setScreen(this.parent);
+		if (this.closing) {
+			return;
+		}
+
+		if (!Theme.animations() || this.openAnim.value() <= 0.0F) {
+			this.finishClose();
+			return;
+		}
+
+		this.closing = true;
+		this.picker = null;
+		this.stopListening();
+		this.draggingScrollbar = false;
+		this.setFocused(null);
+		this.openAnim.play(false);
+	}
+
+	/** Switches screens on the next client task run, not in the middle of extracting this frame. */
+	private void queueFinishClose() {
+		if (!this.closeQueued) {
+			this.closeQueued = true;
+			this.minecraft.schedule(this::finishClose);
+		}
+	}
+
+	private void finishClose() {
+		// Something else (a disconnect, another mod) may have replaced the screen meanwhile.
+		if (this.minecraft.gui.screen() == this) {
+			this.minecraft.gui.setScreen(this.parent);
+		}
 	}
 
 	@Override

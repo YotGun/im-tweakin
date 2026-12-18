@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.util.ARGB;
@@ -24,6 +25,8 @@ import net.minecraft.world.item.ThrowablePotionItem;
 import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.item.WindChargeItem;
 import net.minecraft.world.item.component.ChargedProjectiles;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -34,7 +37,7 @@ import org.jspecify.annotations.Nullable;
 
 /** Trajectories: shows where an arrow, trident or thrown item would fly and land. */
 public final class Trajectories {
-	private record Throw(float power, float yOffset, double gravity, double drag) {
+	private record Throw(float power, float yOffset, double gravity, double drag, double waterDrag) {
 	}
 
 	private Trajectories() {
@@ -46,7 +49,15 @@ public final class Trajectories {
 			return;
 		}
 
-		Throw shot = shot(player, player.getMainHandItem(), InteractionHand.MAIN_HAND);
+		// Check the actively used hand first so drawing an offhand bow isn't overridden by a mainhand throwable.
+		Throw shot = null;
+		if (player.isUsingItem()) {
+			InteractionHand active = player.getUsedItemHand();
+			shot = shot(player, player.getItemInHand(active), active);
+		}
+		if (shot == null) {
+			shot = shot(player, player.getMainHandItem(), InteractionHand.MAIN_HAND);
+		}
 		if (shot == null) {
 			shot = shot(player, player.getOffhandItem(), InteractionHand.OFF_HAND);
 		}
@@ -89,7 +100,8 @@ public final class Trajectories {
 			}
 
 			pos = next;
-			velocity = velocity.scale(minecraft.level.getFluidState(BlockPos.containing(pos)).isEmpty() ? shot.drag() : 0.6);
+			double drag = minecraft.level.getFluidState(BlockPos.containing(pos)).isEmpty() ? shot.drag() : shot.waterDrag();
+			velocity = velocity.scale(drag);
 			velocity = velocity.add(0.0, -shot.gravity(), 0.0);
 			if (pos.y < minecraft.level.getMinY() - 64) {
 				return;
@@ -128,7 +140,7 @@ public final class Trajectories {
 			}
 
 			float power = BowItem.getPowerForTime(player.getTicksUsingItem());
-			return power < 0.1F ? null : new Throw(power * 3.0F, 0.0F, 0.05, 0.99);
+			return power < 0.1F ? null : new Throw(power * 3.0F, 0.0F, 0.05, 0.99, 0.6);
 		}
 
 		if (stack.getItem() instanceof CrossbowItem) {
@@ -139,27 +151,35 @@ public final class Trajectories {
 
 			boolean firework = charged.contains(Items.FIREWORK_ROCKET);
 			// A firework flies straight without gravity, but its path is short; draw it like a fast arrow.
-			return firework ? new Throw(1.6F, 0.0F, 0.0, 1.0) : new Throw(3.15F, 0.0F, 0.05, 0.99);
+			return firework ? new Throw(1.6F, 0.0F, 0.0, 1.0, 1.0) : new Throw(3.15F, 0.0F, 0.05, 0.99, 0.6);
 		}
 
 		if (stack.getItem() instanceof TridentItem) {
-			return player.isUsingItem() && player.getUsedItemHand() == hand ? new Throw(2.5F, 0.0F, 0.05, 0.99) : null;
+			if (!player.isUsingItem() || player.getUsedItemHand() != hand) {
+				return null;
+			}
+			// Riptide tridents launch the player instead of being thrown.
+			boolean riptide = player.level().registryAccess().lookup(Registries.ENCHANTMENT)
+				.flatMap(lookup -> lookup.get(Enchantments.RIPTIDE))
+				.map(holder -> EnchantmentHelper.getItemEnchantmentLevel(holder, stack) > 0)
+				.orElse(false);
+			return riptide ? null : new Throw(2.5F, 0.0F, 0.05, 0.99, 0.99);
 		}
 
 		if (stack.getItem() instanceof SnowballItem || stack.getItem() instanceof EggItem || stack.getItem() instanceof EnderpearlItem) {
-			return new Throw(1.5F, 0.0F, 0.03, 0.99);
+			return new Throw(1.5F, 0.0F, 0.03, 0.99, 0.8);
 		}
 
 		if (stack.getItem() instanceof ThrowablePotionItem) {
-			return new Throw(0.5F, -20.0F, 0.05, 0.99);
+			return new Throw(0.5F, -20.0F, 0.05, 0.99, 0.8);
 		}
 
 		if (stack.getItem() instanceof ExperienceBottleItem) {
-			return new Throw(0.7F, -20.0F, 0.07, 0.99);
+			return new Throw(0.7F, -20.0F, 0.07, 0.99, 0.8);
 		}
 
 		if (stack.getItem() instanceof WindChargeItem) {
-			return new Throw(1.5F, 0.0F, 0.0, 1.0);
+			return new Throw(1.5F, 0.0F, 0.0, 1.0, 1.0);
 		}
 
 		return null;

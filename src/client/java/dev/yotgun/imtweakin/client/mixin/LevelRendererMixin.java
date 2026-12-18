@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.yotgun.imtweakin.client.config.Modules;
+import dev.yotgun.imtweakin.client.feature.render.Rainbow;
 import dev.yotgun.imtweakin.client.feature.survival.PlacementGhost;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -12,9 +13,6 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.level.BlockOutlineRenderState;
-import net.minecraft.util.ARGB;
-import net.minecraft.util.Mth;
-import net.minecraft.util.Util;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -71,7 +69,6 @@ abstract class LevelRendererMixin {
 			return color;
 		}
 
-		float hue = (float) ((Util.getMillis() * Modules.BLOCK_OUTLINE_RGB_SPEED.get() / 3000.0) % 1.0);
-		return ARGB.color(Math.max(ARGB.alpha(color), 0x99), Mth.hsvToRgb(hue, 1.0F, 1.0F));
+		return Rainbow.color(color, Modules.BLOCK_OUTLINE_RGB_SPEED.get());
 	}
 }

@@ -2,6 +2,7 @@ package dev.yotgun.imtweakin.client.hud.element;
 
 import dev.yotgun.imtweakin.client.config.Choices.ClockFormat;
 import dev.yotgun.imtweakin.client.config.Modules;
+import dev.yotgun.imtweakin.client.feature.render.RealTimeAccess;
 import dev.yotgun.imtweakin.client.hud.HudModule;
 import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -19,9 +20,34 @@ public final class ClockHud extends HudModule {
 	}
 
 	@Override
+	protected boolean stabilizeWidth() {
+		return true;
+	}
+
+	@Override
+	public @Nullable Component unifiedSegment(final boolean preview) {
+		if (!this.prepare(preview)) {
+			return null;
+		}
+		if (this.day != null) {
+			return Component.empty().append(value(this.time)).append(Component.literal(" (").withColor(LABEL & 0xFFFFFF))
+				.append(this.day).append(Component.literal(")").withColor(LABEL & 0xFFFFFF));
+		}
+		return value(this.time);
+	}
+
+	@Override
 	protected boolean prepare(final boolean preview) {
-		// Clock time 0 is sunrise, 06:00.
-		long ticks = this.minecraft.level == null ? 6000L : this.minecraft.level.getOverworldClockTime();
+		// Clock time 0 is sunrise, 06:00. Always read real server time even when cosmetic Time Changer is active.
+		long ticks = 6000L;
+		if (this.minecraft.level != null) {
+			RealTimeAccess.enter();
+			try {
+				ticks = this.minecraft.level.getOverworldClockTime();
+			} finally {
+				RealTimeAccess.exit();
+			}
+		}
 		long ofDay = Math.floorMod(ticks, DAY);
 		int minutesOfDay = (int) ((ofDay * 1440L / DAY + 360L) % 1440L);
 		int hour = minutesOfDay / 60;

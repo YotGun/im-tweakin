@@ -3,7 +3,7 @@ package dev.yotgun.imtweakin.client.mixin;
 import dev.yotgun.imtweakin.client.config.Modules;
 import dev.yotgun.imtweakin.client.feature.survival.ChatTweaks;
 import java.util.Collection;
-import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientSuggestionContext;
@@ -33,7 +33,10 @@ abstract class ClientSuggestionContextMixin {
 		LocalPlayer player = this.imtweakin$player();
 		if (player != null) {
 			BlockPos pos = player.blockPosition();
-			cir.setReturnValue(Collections.singleton(new TextCoordinates(Integer.toString(pos.getX()), Integer.toString(pos.getY()), Integer.toString(pos.getZ()))));
+			cir.setReturnValue(List.of(
+				new TextCoordinates(Integer.toString(pos.getX()), Integer.toString(pos.getY()), Integer.toString(pos.getZ())),
+				TextCoordinates.DEFAULT_GLOBAL
+			));
 		}
 	}
 
@@ -41,7 +44,10 @@ abstract class ClientSuggestionContextMixin {
 	private void imtweakin$exactPosition(final CallbackInfoReturnable<Collection<TextCoordinates>> cir) {
 		LocalPlayer player = this.imtweakin$player();
 		if (player != null) {
-			cir.setReturnValue(Collections.singleton(new TextCoordinates(format(player.getX()), format(player.getY()), format(player.getZ()))));
+			cir.setReturnValue(List.of(
+				new TextCoordinates(format(player.getX()), format(player.getY()), format(player.getZ())),
+				TextCoordinates.DEFAULT_GLOBAL
+			));
 		}
 	}
 

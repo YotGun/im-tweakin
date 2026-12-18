@@ -4,7 +4,7 @@ A client-side Fabric mod that bundles 80+ quality-of-life tweaks for Minecraft i
 
 Every feature is off-switchable on its own, and a module that is turned off does nothing at all. Nothing is needed on the server: you can play on any server, and players without the mod can join a world you host.
 
-![The HUD with several modules on](docs/screenshots/hud.png)
+![The HUD with all modules on in Glass style](docs/screenshots/hud.png)
 
 - **Minecraft:** 26.4
 - **Loader:** Fabric (`fabric-loader` 0.20.1+)
@@ -28,16 +28,18 @@ Every feature is off-switchable on its own, and a module that is turned off does
 
 | | |
 |---|---|
-| ![All modules](docs/screenshots/menu_all.png) **The menu.** Every module, grouped by category, with a switch on each card. | ![Search](docs/screenshots/menu_search.png) **Search.** Just start typing anywhere in the menu. |
-| ![Module settings](docs/screenshots/menu_module.png) **Module settings.** Each module has its own page of options. | ![HUD editor](docs/screenshots/hud_editor.png) **HUD editor.** Drag and scale every HUD element. |
-| ![Totem doll](docs/screenshots/totem_doll.png) **Better Totem.** A 3D doll of your own skin replaces the totem, with a totem counter. | ![Container tools](docs/screenshots/container.png) **Inventory tools.** Container search, sort buttons and locked slots. |
-| ![World overlays](docs/screenshots/world_overlays.png) **Waypoints, breadcrumbs and trajectories.** | ![Seed map](docs/screenshots/seed_map.png) **Seed Map.** Biomes and structures for your world's seed. |
+| ![Unified Bar & Combat HUD](docs/screenshots/hud_unified.png) **Unified Bar & Combat HUD.** Single top-left telemetry strip, compact potions, Target Info, Combo & Reach and Pickups. | ![HUD editor](docs/screenshots/hud_editor.png) **HUD editor.** 9-point anchor layout with exclusion zones, snapping, arrow-key nudging and live style switching. |
+| ![All modules](docs/screenshots/menu_all.png) **The menu.** Every module, grouped by category, with a switch on each card. | ![Search](docs/screenshots/menu_search.png) **Search.** Start typing anywhere in the menu to jump straight to a module or setting. |
+| ![Module settings](docs/screenshots/menu_module.png) **Module settings.** Each module has its own page of options with inline numeric entry on sliders. | ![General & Server Compatibility](docs/screenshots/menu_general.png) **General & Server Compatibility.** HUD styles, global scale, smart auto-hide and anticheat-friendly pacing. |
+| ![Totem doll](docs/screenshots/totem_doll.png) **Better Totem.** A 3D doll of your own skin replaces the totem, with a totem counter. | ![Container tools](docs/screenshots/container.png) **Inventory tools.** Container search with clear button, sort buttons and per-world locked slots. |
+| ![Tooltip previews](docs/screenshots/tooltips.png) **Tooltip previews.** Shulker box & ender chest contents and durability on hover. | ![World overlays](docs/screenshots/world_overlays.png) **Waypoints, breadcrumbs and trajectories.** |
+| ![Better F3](docs/screenshots/better_f3.png) **Better F3.** Modern rounded debug panels with colored section headers and customizable sections. | ![Seed map](docs/screenshots/seed_map.png) **Seed Map.** Biomes and structures for your world's seed. |
 
 ## Installing
 
 1. Install [Fabric Loader](https://fabricmc.net/use/) 0.20.1 or newer for Minecraft 26.4.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) in your `mods` folder.
-3. Download `im-tweakin-0.1.0.jar` from the [Releases](https://github.com/YotGun/im-tweakin/releases) page and put it in your `mods` folder.
+3. Download `im-tweakin-0.1.1.jar` from the [Releases](https://github.com/YotGun/im-tweakin/releases) page and put it in your `mods` folder.
 4. Optional: add [Mod Menu](https://modrinth.com/mod/modmenu).
 
 The mod only needs to be installed on your client.
@@ -47,15 +49,17 @@ The mod only needs to be installed on your client.
 - **Open the menu** with **Right Shift**, the I'm Tweakin button on the title screen or the pause menu, or the config button in Mod Menu.
 - **Turn a module on or off** with the switch on its card. Click the card to open its settings.
 - **Search** by typing anywhere in the menu (except inside a module's page), or click the search box.
+- **Sliders** can be dragged, nudged with arrow keys, or clicked on their value text to type an exact number.
 - **Enabled** lists only the modules you have turned on.
-- **Edit HUD** opens the HUD editor: drag elements to move them, and scroll over them to scale them.
+- **Edit HUD** opens the HUD editor: drag elements to move them (with edge, hotbar and sibling snapping + vanilla exclusion zone guides), scroll to scale, click to select and nudge with arrow keys (`Shift` for 5 px), press `R` to reset or `Del`/`H` to hide, and switch HUD styles right from the dock.
 - **Presets** (on the General page): *PvP Preset* turns on the PvP features marked **(PvP preset)** below, *Vanilla* turns every feature off while keeping your settings, and *Reset to Default* restores everything.
 - Settings are saved to `config/imtweakin.json`.
 
 ## Multiplayer notes
 
 - The mod is fully client-side. Players without it can join a world you host, and it changes nothing for them.
-- Time Changer, Weather Changer, Ambience, Fullbright and the other visual tweaks only change what *you* see.
+- Time Changer, Weather Changer, Custom Sky, Fullbright and the other visual tweaks only change what *you* see (and Riptide tridents, clocks and gameplay still follow real server weather/time).
+- **Server Compatibility Mode** (`General → Server Compatibility`): turn this on for multiplayer servers with strict anticheats. It paces automated inventory clicks across ticks (configurable delay), caps Autoclicker speed with natural jitter, prevents silent off-screen inventory swaps while moving, disables Third-Person aim-angle offsets, and switches Safe Walk *Stop* to *Sneak*.
 - Some servers do not allow certain features, such as automation (Autoclicker, Auto Fish, Anti AFK), Auto Totem, SOCD or Freecam. Check a server's rules before you turn them on. You are responsible for how you use them.
 
 ## Keybinds
@@ -235,6 +239,22 @@ Makes negative effects like blindness and nausea easier to see through.
 | Darkness | Vanilla's darkness effect strength. Vanilla option. |
 
 
+#### Better Hitboxes
+
+Change how entity hitboxes look. Hitboxes are still shown and hidden with `F3 + B`.
+
+| Option | Description |
+|---|---|
+| Color | Color of the hitbox outline (when RGB is off). |
+| Thickness | Width of the hitbox lines. Range 0.25× to 5×, default 1×. |
+| RGB | Cycles the hitbox through the rainbow (the Color option is grayed out while it is on). Default: off. |
+| RGB Speed | How fast the rainbow color cycles. Range 0.1× to 5×, default 1×. |
+| Look Direction | The arrow showing where the entity is looking. Default: on. |
+| Look Direction Color | Color of the look direction arrow. |
+| Eye Height | The line around the hitbox at the entity's eye height. Default: on. |
+| Eye Height Color | Color of the eye height line. |
+
+
 #### No Render <sub>(PvP preset)</sub>
 
 Hide or fade things you don't want to see: overlays, parts of the HUD and clutter in the world. End crystals can be shrunk and calmed down too. Only changes what you see.
@@ -257,7 +277,7 @@ Hide or fade things you don't want to see: overlays, parts of the HUD and clutte
 | Hide Falling Blocks | Don't draw falling sand, gravel and other falling blocks. Default: off. |
 | Hide Fireworks | Don't draw firework rockets. Default: off. |
 | Hide XP Orbs | Don't draw experience orbs. Default: off. |
-| Hide Armor Stands | Don't draw armour stands. Default: off. |
+| Hide Armor Stands | Don't draw armor stands. Default: off. |
 | Hide Dead Mobs | Skips the death animation: mobs disappear as soon as they die. Default: off. |
 | **End Crystals** | |
 | Crystal Size | Size of end crystals. Range 25% to 150%, default 80%. |
@@ -273,7 +293,7 @@ Shows your armor and how much durability it has left.
 
 | Option | Description |
 |---|---|
-| Durability | How durability is shown next to each armour piece. Choices: Percent, Number, Bar. Default: Percent. |
+| Durability | How durability is shown next to each armor piece. Choices: Percent, Number, Bar. Default: Percent. |
 | Layout | Stack the pieces vertically or in a row. Choices: Vertical, Horizontal. Default: Vertical. |
 
 
@@ -295,7 +315,8 @@ Shows your effects with big timers.
 |---|---|
 | Warn Before End | How long before an effect runs out to warn you. 0s turns the warning off. Range 0 s to 30 s, default 5 s. |
 | Warning Sound | Play a sound when an effect is about to run out. Default: on. |
-| Hide Vanilla Icons | Hide vanilla's potion icons in the top right. Default: off. |
+| Hide Vanilla Icons | Hide vanilla's potion icons in the top right. Default: on. |
+| Compact Mode | Shows only the effect icon and timer in compact pills. Default: off. |
 
 
 #### Pearl Cooldown <sub>(PvP preset)</sub>
@@ -323,7 +344,7 @@ A clearer attack cooldown indicator.
 | Option | Description |
 |---|---|
 | Style | Show the cooldown as a number or a bar. Choices: Number, Bar. Default: Bar. |
-| Color | Colour of the indicator. |
+| Color | Color of the indicator. |
 
 
 #### Keystrokes
@@ -350,24 +371,15 @@ Shows your hit combo and the distance of your last hit.
 
 #### Target Info <sub>(PvP preset)</sub>
 
-Shows the health and armor of the player you are fighting.
+Shows the health and armor of the player or mob you are fighting or looking at.
 
 | Option | Description |
 |---|---|
-| Armor | Show the target's armour. Default: on. |
+| Armor | Show the target's armor. Default: on. |
 | Hide After | Hide the panel after this long without hitting. Range 1 s to 30 s, default 5 s. |
-
-
-#### Health Indicators
-
-Shows health above players and mobs.
-
-| Option | Description |
-|---|---|
-| Show For | Show health for players, mobs or both. Choices: Players, Mobs, All. Default: Players. |
-| Style | Show health as hearts or a number. Choices: Hearts, Number. Default: Hearts. |
-| Only When Looking | Only shows health for the player or mob under your crosshair, and never through blocks. Default: on. |
-| Range | How far away health is shown. Range 4 blocks to 64 blocks, default 32 blocks. |
+| Show When Looking | Also shows Target Info for the player or mob under your crosshair before you hit them. Default: off. |
+| Show For | Show Target Info when looking at players, mobs or both. Choices: Players, Mobs, All. Default: Players. |
+| Range | How far away looking triggers Target Info. Range 4 blocks to 64 blocks, default 32 blocks. |
 
 
 #### Durability Warning <sub>(PvP preset)</sub>
@@ -425,7 +437,7 @@ Shows how fast you are moving.
 
 | Option | Description |
 |---|---|
-| Unit | Blocks per second or kilometres per hour. Choices: Blocks/s, km/h. Default: Blocks/s. |
+| Unit | Blocks per second or kilometers per hour. Choices: Blocks/s, km/h. Default: Blocks/s. |
 | Include Vertical | Count up and down movement too. Default: off. |
 
 
@@ -471,20 +483,41 @@ Show more players in the tab list, ping in milliseconds, game modes and your own
 | Rows Per Column | How many names fit in one column before a new column starts. Vanilla uses 20. Range 10 to 40, default 20. |
 | Ping As Number | Show each player's ping in milliseconds instead of signal bars. Default: on. |
 | Show Game Mode | Add [S], [C], [A] or [Sp] after each name. Default: off. |
-| Highlight Yourself | Show your own name in a different colour. Default: on. |
-| Your Name Colour | Colour of your own name in the tab list. |
+| Highlight Yourself | Show your own name in a different color. Default: on. |
+| Your Name Color | Color of your own name in the tab list. |
 
 
 #### Better Boss Bars
 
-Smaller boss bars, identical bars stacked into one, and your own bar colour.
+Smaller boss bars, identical bars stacked into one, and your own bar color.
 
 | Option | Description |
 |---|---|
 | Size | Size of the boss bars. Range 25% to 100%, default 75%. |
 | Compact | Less space between boss bars. Default: on. |
-| Stack Identical Bars | Bars with the same name and colour show once, with a count like "x2". Default: on. |
-| Bar Colour | Draw every boss bar in this colour. Default keeps each bar's own colour. Choices: Default, Pink, Blue, Red, Green, Yellow, Purple, White. Default: Default. |
+| Stack Identical Bars | Bars with the same name and color show once, with a count like "x2". Default: on. |
+| Bar Color | Draw every boss bar in this color. Default keeps each bar's own color. Choices: Default, Pink, Blue, Red, Green, Yellow, Purple, White. Default: Default. |
+
+
+#### Better Crosshair
+
+Your own crosshair, set up like in CS2 or Valorant but with fewer options. The module page shows a live preview.
+
+| Option | Description |
+|---|---|
+| Shape | Brackets is a cross with a gap and four corner brackets around it. Choices: Cross, Dot, Circle, T, X, Brackets. Default: Cross. |
+| Size | How long the lines are (for Dot and Circle: how big it is), in GUI pixels. Range 1 to 20, default 5. |
+| Thickness | Width of the lines. Range 0.5 to 5 pixels, default 1. |
+| Gap | Empty space between the middle and the lines. Range 0 to 10 pixels, default 1. |
+| Center Dot | A dot in the middle. Default: off. |
+| Color | Invert is vanilla's look: the crosshair shows the opposite of whatever is behind it. Solid uses the color you pick. Choices: Invert, Solid. Default: Invert. |
+| Crosshair Color | The Solid color. |
+| RGB | Cycles the crosshair through the rainbow. Default: off. |
+| Outline | A border around the crosshair so it stands out on any background. Only with a Solid color. Default: off. |
+| Outline Thickness | Range 0.5 to 3 pixels, default 1. |
+| Outline Color | Color of the outline. Default: black. |
+| Outline RGB | Cycles the outline through the rainbow. Default: off. |
+| RGB Speed | How fast the rainbow colors cycle. Range 0.1× to 5×, default 1×. |
 
 
 ### Camera
@@ -518,13 +551,13 @@ Hold `Left Alt` to look around in third person without turning your player.
 
 #### Freecam
 
-Press `F4` to fly the camera away from your player. Your player stands still, and you cannot hit or use things until you press it again.
+Press `F4` to fly the camera away from your player, like spectator mode. It flies the way a spectator does (level with the ground, jump and sneak to go up and down, sprint for double speed, a short glide when you let go), goes through blocks, and inside a block you see the caves and tunnels around you instead of the block's texture. Lava and powder snow fog are thin, as for spectators, and your player's underwater and fire overlays are not drawn. Scroll to change the speed (a tenth of the normal speed per step, shown above the hotbar); it goes back to the Speed setting when you leave freecam. Your player stands still, and you cannot hit or use things until you press it again.
 
 **Keys:** Toggle Freecam (`F4`)
 
 | Option | Description |
 |---|---|
-| Speed | How fast the free camera flies. Range 0.1× to 5×, default 1×. |
+| Speed | The speed freecam starts at, where 1× is spectator mode's speed. Scrolling changes it until you leave freecam. Range 0.1× to 5×, default 1×. |
 
 
 #### Fullbright
@@ -560,22 +593,22 @@ Camera distance, shoulder offset and other third-person tweaks.
 | Crosshair | Shows the crosshair in the back view. With a shoulder offset you hit whatever is in the middle of the screen. Default: on. |
 
 
-#### Ambience
+#### Custom Sky
 
-Change the sky, fog and cloud colours, cloud height and distance fog. Only changes what you see.
+Change the sky, fog and cloud colors, cloud height and distance fog. Only changes what you see.
 
 | Option | Description |
 |---|---|
 | Cloud Height | Height of the clouds. Range 64 to 384, default 192. |
 | Distance Fog | How much fog there is far away and at the edge of your render distance. 100% is vanilla. Range off to 100%, default off. |
 | Clouds | Vanilla's clouds option. Vanilla option. |
-| **Colours** | |
-| Custom Sky Colour | Use your own sky colour. Default: off. |
-| Sky Colour | Colour of the sky. |
-| Custom Fog Colour | Use your own fog colour. Default: off. |
-| Fog Colour | Colour of the fog. |
-| Custom Cloud Colour | Use your own cloud colour. Default: off. |
-| Cloud Colour | Colour of the clouds. |
+| **Colors** | |
+| Custom Sky Color | Use your own sky color. Default: off. |
+| Sky Color | Color of the sky. |
+| Custom Fog Color | Use your own fog color. Default: off. |
+| Fog Color | Color of the fog. |
+| Custom Cloud Color | Use your own cloud color. Default: off. |
+| Cloud Color | Color of the clouds. |
 
 
 #### Time Changer
@@ -603,6 +636,34 @@ Dropped items tumble through the air and lie on the ground instead of floating a
 | Option | Description |
 |---|---|
 | Tumble | How fast items tumble while they fly, from a broken block or when dropped or thrown. Off: they fall flat without turning. Range off to 200%, default 100%. |
+
+
+#### Glowing Ores
+
+Ore spots glow so you can see them in dark caves, without needing Continuity or any other mod. The glow is made from the ore textures you have loaded, so it follows your resource pack. Toggling it only reloads the chunks around you.
+
+| Option | Description |
+|---|---|
+| Vein Outline | A glowing border in the ore's color around each vein, joined across neighboring ores of the same kind. Needs Connected Textures. Default: on. |
+| Deepslate Ores | Also make the deepslate variants glow. Default: on. |
+| Nether Ores | Also make nether gold and nether quartz ore glow. Default: on. |
+| Coal Ore | Also make coal ore glow. Default: on. |
+| Sheen | A shine sweeps across the glowing spots every few seconds, so ores catch your eye. Each kind of ore has its own rhythm. Default: on. |
+| Light Level | Glowing ores light up the blocks around them like a torch would, so caves near ores are easier to see. Only on your screen: the world and mob spawning are not changed. Range off to 15, default 7. |
+
+
+#### Connected Textures
+
+Glass blocks and glass panes next to each other join into one sheet with a border only around the outside. The joined tiles are made from the glass textures you have loaded, following the same rules as Continuity's default glass, so they look the same. Stacked panes also lose the thin edge line vanilla draws between them.
+
+**With Continuity:** if [Continuity](https://modrinth.com/mod/continuity) is installed, the built-in glass steps aside and this switch turns Continuity's connected textures on and off instead (every pack it reads, not just glass). It only rebuilds the chunks around you, with no resource reload, and a change made in Continuity's own settings shows up here too. Without it, the page has an **Install Continuity** button that downloads the newest Fabric build for your game version from Modrinth, checks it against Modrinth's checksum and puts it in your mods folder; restart to finish. If there's no build for your version yet, the page says so and links to Continuity's Modrinth page.
+
+| Option | Description |
+|---|---|
+| Glass | Connect clear glass. Grayed out while Continuity is installed. Default: on. |
+| Stained Glass | Connect stained glass of the same color. Default: on. |
+| Tinted Glass | Connect tinted glass. Default: on. |
+| Glass Panes | Also connect glass panes and stained glass panes (following the Glass and Stained Glass switches). Default: on. |
 
 
 ### Inventory
@@ -672,21 +733,11 @@ Shows durability in item tooltips and changes the colors of durability bars.
 | Show in Tooltip | Adds the durability left to the tooltip of tools, weapons and armor. Default: on. |
 | Always Show | Show the bar on tools and armor that aren't damaged yet. Default: off. |
 | **Colors** | |
-| Full Color | Bar colour when the item is undamaged. |
-| Empty Color | Bar colour when the item is almost broken. |
+| Full Color | Bar color when the item is undamaged. |
+| Empty Color | Bar color when the item is almost broken. |
 | Special Item Colors | Give the items in the list below their own full color. Default: on. |
 | Special Items | Item IDs, separated by commas. |
-| Special Full Color | Bar colour for full items with special durability. |
-
-
-#### Enchanting Info
-
-Shows the anvil repair cost and enchantment levels in item tooltips.
-
-| Option | Description |
-|---|---|
-| Repair Cost | The base cost in levels of the next anvil use. It turns red when the anvil would say Too Expensive. Default: on. |
-| Max Levels | Show enchantment levels in tooltips. Default: on. |
+| Special Full Color | Bar color for full items with special durability. |
 
 
 #### Food & Potion Info
@@ -714,6 +765,23 @@ Shows the items you pick up.
 Adds a search box to chests, barrels, shulker boxes, dispensers and hoppers. Items that don't match, and empty slots, are darkened.
 
 
+#### Recipe Lookup
+
+A search bar centred in the space between your inventory (or other container) and the right edge of the screen; it follows the GUI scale and window size, and re-centres when the recipe book moves the inventory. Nothing else shows until you type. Click an item in the list to see how to make it (crafting, smelting, stonecutting, smithing) and where else to get it (block and mob drops, chests, brushing, fishing, bartering and more). Right-click to see what it is used in. In the viewer, click an ingredient to look it up, Backspace goes back, and Esc or your inventory key returns to the inventory. Everything comes from the game's own files, nothing is downloaded: in singleplayer it reads the world's recipes and loot tables (data packs included), and on servers, which do not send recipes to the client, it reads the vanilla ones built into the game, so a server's custom recipes and loot are missing.
+
+
+#### Dark Mode
+
+Dark inventories, containers and other bright menus. Resource packs that change the same GUI textures take priority; the module page warns about this and lists any packs that do. Applies when you close the mod menu (resources reload).
+
+| Option | Description |
+|---|---|
+| Light Titles | Draws the dark gray container titles in light gray so they stay readable. Default: on. |
+| Recipe Book | Also darken the recipe book. Default: on. |
+| Advancements | Also darken the advancements window. Default: on. |
+| Toasts | Also darken pop-ups such as advancement and recipe toasts. Default: on. |
+
+
 #### Hotbar Swap
 
 Swap your hotbar with an inventory row, while playing or with a container open. Swap key: its key (unbound by default).
@@ -737,6 +805,7 @@ Shortcut to vanilla's toggle sprint and toggle sneak options.
 |---|---|
 | Sprint | Vanilla's toggle sprint option. Vanilla option. |
 | Sneak | Vanilla's toggle sneak option. Vanilla option. |
+| Instant Stop | Stops sprinting immediately when you release forward while Toggle Sprint is enabled. Default: on. |
 
 
 #### Auto Reconnect
@@ -789,10 +858,10 @@ Change the outline of the block you are looking at.
 
 | Option | Description |
 |---|---|
-| Color | Colour of the outline (when RGB is off). |
+| Color | Color of the outline (when RGB is off). |
 | Thickness | Width of the outline. Range 0.5× to 5×, default 1×. |
-| RGB | Cycles the outline through the rainbow. Default: off. |
-| RGB Speed | How fast the rainbow colour cycles. Range 0.1× to 5×, default 1×. |
+| RGB | Cycles the outline through the rainbow (the Color option is grayed out while it is on). Default: off. |
+| RGB Speed | How fast the rainbow color cycles. Range 0.1× to 5×, default 1×. |
 
 
 #### Entity Outlines
@@ -809,7 +878,7 @@ Makes items, players or mobs glow so they are easy to spot.
 
 #### Tool Protection
 
-Stops you from mining or attacking with a tool that is about to break. Creative mode is not affected.
+Stops you from mining, attacking or using right-click/offhand tools (hoes, shovels, axes, shears, bows, fishing rods, etc.) that are about to break. Creative mode is not affected.
 
 | Option | Description |
 |---|---|
@@ -831,7 +900,7 @@ Shows the area each beacon near you affects.
 
 | Option | Description |
 |---|---|
-| Color | Colour of the range box. |
+| Color | Color of the range box. |
 
 
 #### Container Highlight
@@ -841,7 +910,7 @@ Highlights chests, barrels, shulker boxes, hoppers and other containers near you
 | Option | Description |
 |---|---|
 | Range | How far away containers are highlighted. Range 4 blocks to 32 blocks, default 16 blocks. |
-| Color | Colour of the highlight. |
+| Color | Color of the highlight. |
 
 
 #### Mute When Unfocused
@@ -851,22 +920,24 @@ Lowers the game volume while the window is in the background.
 | Option | Description |
 |---|---|
 | Volume | Volume while the window isn't focused. Range off to 100%, default off. |
+| Pause When Unfocused | Pauses singleplayer when the window loses focus (`F3 + P`). Works even when muting is off. Vanilla option. |
 
 
 #### Better Chat
 
-Timestamps, a longer history, repeated messages stacked into one, click to copy, a chat background colour, and keeping unsent text.
+Timestamps, a longer history, repeated messages stacked into one, click to copy, a chat background color, and keeping unsent text.
 
 | Option | Description |
 |---|---|
 | Timestamps | Show the time before each message. Default: on. |
 | History | How many chat messages are kept. Range 100 to 2000, default 500. |
 | Stack Repeats | Shows repeated messages once with a count, like (x3). Default: on. |
-| Copy on Click | Click a chat message to copy it. Default: on. |
-| Tab-Complete Coordinates | In commands, Tab fills in your position as numbers instead of ~ ~ ~ when you aren't looking at a block. Default: on. |
+| Player Heads | Shows the sender's face in front of their messages. On servers that send chat as server messages, the first online player named in the message is used. Default: on. |
+| Copy on Click | Hold Shift or Ctrl and click a chat message to copy it to the clipboard. Default: on. |
+| Tab-Complete Coordinates | In commands, Tab fills in your position as numbers alongside `~ ~ ~` when you aren't looking at a block. Default: on. |
 | Persistent Chat | Keeps what you were typing when you close the chat, so it is still there next time. This is the vanilla Save Chat Drafts option. Vanilla option. |
 | **Background** | |
-| Background Color | Colour of the chat background. |
+| Background Color | Color of the chat background. |
 | Background Opacity | The vanilla Text Background Opacity option. Vanilla option. |
 
 
@@ -877,7 +948,7 @@ Choose what the F3 debug screen shows and how it looks. While this is off, F3 is
 | Option | Description |
 |---|---|
 | Layout | Both sides like vanilla, or everything in one column on the left or right. Choices: Both Sides, Left, Right. Default: Both Sides. |
-| Style | Modern puts each group on a rounded panel with a coloured title. Minimal drops the backgrounds and uses shadowed text. Choices: Vanilla, Modern, Minimal. Default: Modern. |
+| Style | Modern puts each group on a rounded panel with a colored title. Minimal drops the backgrounds and uses shadowed text. Choices: Vanilla, Modern, Minimal. Default: Modern. |
 | **Show** | |
 | Top Lines | The version and FPS lines at the very top. Default: on. |
 | Position | Coordinates, facing, chunk and biome. Default: on. |
@@ -890,7 +961,7 @@ Choose what the F3 debug screen shows and how it looks. While this is off, F3 is
 | **Extra Info** | |
 | Slime Chunk | Whether you are standing in a slime chunk (needs the seed, as in the Seed Map). Default: on. |
 | Food | Your food level, saturation and exhaustion. Default: on. |
-| Always Show F3 Cursor | Show the coloured F3 axis cursor instead of the normal crosshair, even with F3 closed. Default: off. |
+| Always Show F3 Cursor | Show the colored F3 axis cursor instead of the normal crosshair, even with F3 closed. Default: off. |
 
 
 #### Safe Walk
@@ -948,7 +1019,7 @@ Draws a line along the path you walked, so you can find your way back. Set a key
 | Option | Description |
 |---|---|
 | Point Spacing | How far you move before a new point is added. Range 0.25 blocks to 5 blocks, default 1 blocks. |
-| Colour | Colour of the trail. |
+| Color | Color of the trail. |
 | **Clear Crumbs** | |
 | When You Die | Clear the trail when you die. Default: on. |
 | When You Change Dimension | Clear the trail when you go to another dimension. Default: on. |
@@ -961,8 +1032,8 @@ Shows where an arrow, trident, crossbow shot or thrown item would fly and what i
 
 | Option | Description |
 |---|---|
-| Path Colour | Colour of the predicted path. |
-| Hit Colour | Colour of the box where it lands or hits. |
+| Path Color | Color of the predicted path. |
+| Hit Color | Color of the box where it lands or hits. |
 
 
 ### Automation
@@ -1065,16 +1136,24 @@ Reels in when a fish bites, then casts again.
 
 ### General settings
 
-How the menu and the HUD look.
+How the menu, HUD and server compatibility behave.
 
 | Option | Description |
 |---|---|
+| **Interface** | |
 | Accent Color | Used for switches, highlights and HUD bars. |
-| HUD Backgrounds | Puts HUD elements on dark rounded backgrounds. Off: plain text with a shadow, like vanilla. Default: on. |
-| Background Opacity | Opacity of the HUD element backgrounds. Range 10% to 100%, default 55%. |
+| HUD Style | Glass: translucent cards with subtle borders. Minimal: clean dark borderless pills. Accent Border: left accent stripe on each card. Plain: shadowed text with no background. Unified Bar: merges FPS, Ping & TPS, Clock and Speed into one sleek top-left bar. Choices: Glass, Minimal, Accent Border, Plain, Unified Bar. Default: Glass. |
+| Background Opacity | Opacity of the HUD element backgrounds. Range 15% to 100%, default 60%. |
+| Global HUD Scale | Scales all HUD elements together. Range 50% to 150%, default 90%. |
+| Screen Margin | Safe spacing in pixels between HUD elements and the screen edges. Range 0 to 24, default 6. |
+| HUD Text Shadow | Draws a drop shadow behind HUD text. Plain style always uses a shadow for readability. Default: on. |
+| Smart Auto-Hide | Automatically hides idle elements such as Ping in singleplayer, 0.0 speed while still, and Combo & Reach outside combat. Default: on. |
 | Title Screen Button | A button for this menu next to Language on the title screen. Default: on. |
 | Pause Menu Button | A button for this menu in the pause menu. Default: on. |
 | Animations | Smooth fades and movement in the menus and the HUD. Default: on. |
+| **Server Compatibility** | |
+| Server Compatibility Mode | Slows automated inventory clicks across ticks, caps Autoclicker speed, avoids silent inventory swaps while moving, and switches Safe Walk Stop to Sneak to stay friendly with server anticheats. Default: off. |
+| Inventory Click Delay | Minimum ticks between automated inventory clicks when Server Compatibility Mode is enabled (20 ticks = 1 second). Range 1 tick to 5 ticks, default 2 ticks. |
 
 
 

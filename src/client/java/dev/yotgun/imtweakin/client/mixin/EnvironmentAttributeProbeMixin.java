@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Ambience: your own sky, fog and cloud colours. Only the camera uses this probe, so nothing else changes. */
+/** Custom Sky: your own sky, fog and cloud colours. Only the camera uses this probe, so nothing else changes. */
 @Mixin(EnvironmentAttributeProbe.class)
 abstract class EnvironmentAttributeProbeMixin {
 	@SuppressWarnings("unchecked")

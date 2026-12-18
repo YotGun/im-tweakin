@@ -59,15 +59,21 @@ public final class TotemCounterHud extends HudModule {
 			this.count = 2;
 		}
 
-		this.width = 16;
+		String label = Integer.toString(this.count);
+		this.width = 18 + this.font().width(label);
 		this.height = 16;
 		return true;
 	}
 
 	@Override
 	protected void draw(final GuiGraphicsExtractor graphics) {
-		graphics.item(this.totem, 0, 0);
-		String text = this.count == 0 ? ChatFormatting.RED + "0" : Integer.toString(this.count);
-		graphics.itemDecorations(this.font(), this.totem, 0, 0, text);
+		boolean right = this.align() == Align.RIGHT;
+		Component label = Component.literal(Integer.toString(this.count));
+		int labelW = this.font().width(label);
+		int iconX = right ? this.width - 16 : 0;
+		int textX = right ? iconX - 2 - labelW : 18;
+		graphics.item(this.totem, iconX, 0);
+		int color = this.count == 0 ? DANGER : this.count == 1 ? WARNING : VALUE;
+		this.text(graphics, label, textX, 4, color);
 	}
 }

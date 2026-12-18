@@ -19,7 +19,7 @@ import net.minecraft.network.chat.Component;
  * HUD style.
  */
 public final class KeystrokesHud extends HudModule {
-	private static final int KEY = 22;
+	private static final int KEY = 20;
 	private static final int GAP = 2;
 	private static final int FULL_WIDTH = KEY * 3 + GAP * 2;
 	private static final int MOUSE_WIDTH = (FULL_WIDTH - GAP) / 2;
@@ -94,6 +94,10 @@ public final class KeystrokesHud extends HudModule {
 		float t = anim.get();
 		int idle = Theme.hudBackgrounds() ? Theme.hudBackground() : PLAIN_IDLE;
 		Draw.round(graphics, x, y, w, h, Theme.mix(idle, Theme.accent(), t), 2);
+		int border = Theme.hudBorder();
+		if (border != 0) {
+			Draw.outline(graphics, x, y, w, h, Theme.mix(border, Theme.fade(Theme.accent(), 0.7F), t), 2);
+		}
 		return t;
 	}
 

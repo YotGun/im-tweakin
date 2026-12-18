@@ -35,6 +35,10 @@ public final class Waypoints {
 	public static final int DEATH_COLOR = 0xB02E26;
 	/** Labels further away than this are drawn at this distance (in the right direction), so they keep their size. */
 	private static final double LABEL_DISTANCE = 12.0;
+	/** Maximum number of recent death waypoints kept before rotating out the oldest. */
+	private static final int MAX_DEATH_WAYPOINTS = 5;
+	/** Beyond this distance, only labels render (beams and boxes cull for performance and visual clarity). */
+	private static final double MAX_BEAM_DISTANCE = 512.0;
 
 	private static final List<Waypoint> WAYPOINTS = new ArrayList<>();
 	private static @Nullable String loadedWorld;
@@ -116,11 +120,28 @@ public final class Waypoints {
 		save(minecraft);
 	}
 
-	/** Replaces the death waypoint with one where the player just died. */
+	/** Adds a death waypoint where the player just died, keeping up to {@link #MAX_DEATH_WAYPOINTS} recent deaths. */
 	public static void setDeath(final Minecraft minecraft, final BlockPos pos, final String dimension) {
 		List<Waypoint> list = list(minecraft);
-		list.removeIf(waypoint -> waypoint.death);
-		Waypoint waypoint = new Waypoint(Component.translatable("imtweakin.waypoints.death").getString(), pos, dimension, DEATH_COLOR);
+		int deathCount = 0;
+		for (Waypoint w : list) {
+			if (w.death) {
+				deathCount++;
+			}
+		}
+		while (deathCount >= MAX_DEATH_WAYPOINTS) {
+			for (int i = 0; i < list.size(); i++) {
+				if (list.get(i).death) {
+					list.remove(i);
+					deathCount--;
+					break;
+				}
+			}
+		}
+
+		String base = Component.translatable("imtweakin.waypoints.death").getString();
+		String name = deathCount == 0 ? base : base + " #" + (deathCount + 1);
+		Waypoint waypoint = new Waypoint(name, pos, dimension, DEATH_COLOR);
 		waypoint.death = true;
 		list.add(waypoint);
 		save(minecraft);
@@ -159,17 +180,16 @@ public final class Waypoints {
 			int color = ARGB.opaque(waypoint.color);
 			Vec3 center = Vec3.atCenterOf(pos);
 			double distance = camera.distanceTo(center);
-			if (Modules.WAYPOINTS_BEAM.get()) {
+			if (Modules.WAYPOINTS_BEAM.get() && distance <= MAX_BEAM_DISTANCE) {
 				Gizmos.line(
 					new Vec3(center.x, level.getMinY(), center.z), new Vec3(center.x, level.getMaxY() + 1.0, center.z), ARGB.color(170, waypoint.color), 4.0F
 				);
-				Gizmos.cuboid(pos, 0.02F, GizmoStyle.strokeAndFill(color, 2.0F, ARGB.color(48, waypoint.color)));
+				if (distance <= 128.0) {
+					Gizmos.cuboid(pos, 0.02F, GizmoStyle.strokeAndFill(color, 2.0F, ARGB.color(48, waypoint.color)));
+				}
 			}
 
-			String text = waypoint.name;
-			if (Modules.WAYPOINTS_DISTANCE.get()) {
-				text += Component.translatable("imtweakin.waypoints.distance", Math.round(distance)).getString();
-			}
+			String text = waypoint.cachedLabel(Modules.WAYPOINTS_DISTANCE.get() ? Math.round(distance) : -1L);
 
 			// Far labels are pulled in towards the camera so they stay the same size on screen.
 			Vec3 labelPos = center.add(0.0, 1.0, 0.0);
@@ -194,6 +214,18 @@ public final class Waypoints {
 		public int color;
 		public boolean visible = true;
 		public boolean death;
+		private @Nullable String cachedName;
+		private long cachedDistance = Long.MIN_VALUE;
+		private String cachedLabel = "";
+
+		String cachedLabel(final long distance) {
+			if (distance != this.cachedDistance || !this.name.equals(this.cachedName)) {
+				this.cachedName = this.name;
+				this.cachedDistance = distance;
+				this.cachedLabel = distance < 0L ? this.name : this.name + " (" + distance + "m)";
+			}
+			return this.cachedLabel;
+		}
 
 		Waypoint(final String name, final BlockPos pos, final String dimension, final int color) {
 			this.name = name;

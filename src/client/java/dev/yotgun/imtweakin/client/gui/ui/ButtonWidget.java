@@ -27,6 +27,7 @@ public final class ButtonWidget extends UiWidget {
 	private @Nullable Glyph glyph;
 	private @Nullable Component confirmText;
 	private @Nullable BooleanSupplier activeWhen;
+	private final Anim armAnim = new Anim(18.0F, 0.0F);
 	private long armedAt = -1L;
 
 	public ButtonWidget(final Component text, final Style style, final Runnable action) {
@@ -100,31 +101,42 @@ public final class ButtonWidget extends UiWidget {
 		if (!armed) {
 			this.armedAt = -1L;
 		}
+		this.armAnim.target(armed);
+		float armT = this.armAnim.get();
 
-		int background;
-		int text;
-		switch (armed ? Style.DANGER : this.style) {
+		int baseBackground;
+		int baseText;
+		switch (this.style) {
 			case PRIMARY -> {
 				int accent = Theme.accent();
-				background = this.active ? Theme.mix(accent, 0xFFFFFFFF, hover * 0.12F) : Theme.SURFACE;
-				text = this.active ? Theme.onAccent() : Theme.TEXT_DISABLED;
+				baseBackground = this.active ? Theme.mix(accent, 0xFFFFFFFF, hover * 0.12F) : Theme.SURFACE;
+				baseText = this.active ? Theme.onAccent() : Theme.TEXT_DISABLED;
 			}
 			case SECONDARY -> {
-				// One step lighter than the cards, so the button still reads as a button when placed on one.
-				background = Theme.mix(Theme.SURFACE_SELECTED, Theme.TRACK, hover);
-				text = this.active ? Theme.TEXT : Theme.TEXT_DISABLED;
+				baseBackground = Theme.mix(Theme.SURFACE_SELECTED, Theme.TRACK, hover);
+				baseText = this.active ? Theme.TEXT : Theme.TEXT_DISABLED;
 			}
 			case GHOST -> {
-				background = Theme.fade(Theme.SURFACE_HOVER, hover);
-				text = this.labelColor(hover);
+				baseBackground = Theme.fade(Theme.SURFACE_HOVER, hover);
+				baseText = this.labelColor(hover);
 			}
 			default -> {
-				background = armed ? Theme.DANGER : Theme.mix(Theme.SURFACE_SELECTED, Theme.TRACK, hover);
-				text = armed ? 0xFFFFFFFF : this.active ? Theme.DANGER : Theme.TEXT_DISABLED;
+				baseBackground = Theme.mix(Theme.SURFACE_SELECTED, Theme.TRACK, hover);
+				baseText = this.active ? Theme.DANGER : Theme.TEXT_DISABLED;
 			}
 		}
 
+		int background = armT > 0.01F ? Theme.mix(baseBackground, Theme.DANGER, armT) : baseBackground;
+		int text = armT > 0.01F ? Theme.mix(baseText, 0xFFFFFFFF, armT) : baseText;
+
 		Draw.round(graphics, this.getX(), this.getY(), this.width, this.height, background, 2);
+		if (armed) {
+			float remaining = 1.0F - Math.clamp((Util.getMillis() - this.armedAt) / (float) CONFIRM_MS, 0.0F, 1.0F);
+			int barW = Math.round((this.width - 4) * remaining);
+			if (barW > 0) {
+				Draw.round(graphics, this.getX() + 2, this.getY() + this.height - 2, barW, 1, 0xCCFFFFFF, 0);
+			}
+		}
 		Component label = armed && this.confirmText != null ? this.confirmText : this.getMessage();
 		int glyphWidth = this.glyph != null ? this.glyph.width() + 5 : 0;
 		int labelWidth = Math.min(this.font.width(label), this.width - 8 - glyphWidth);

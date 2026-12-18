@@ -33,7 +33,7 @@ import net.fabricmc.loader.api.FabricLoader;
  * versions never breaks an existing file.
  */
 public final class ConfigManager {
-	private static final int VERSION = 2;
+	private static final int VERSION = 3;
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve(ImTweakin.MOD_ID + ".json");
 
@@ -76,7 +76,7 @@ public final class ConfigManager {
 
 			JsonElement version = root.getAsJsonObject().get("version");
 			int fileVersion = version != null && version.isJsonPrimitive() ? version.getAsInt() : 1;
-			migrated = migrate(modules) | migrateDefaults(modules, fileVersion);
+			migrated = migrate(modules) | migrateDefaults(modules, fileVersion) | migrateV3(modules, fileVersion);
 		} catch (Exception e) {
 			ImTweakin.LOGGER.error("Could not read {}, using default settings", FILE, e);
 		}
@@ -110,8 +110,25 @@ public final class ConfigManager {
 			Modules.ZOOM_SMOOTH.set(false);
 		}
 
-		if (!Modules.HEALTH_INDICATORS_LOOKING.get()) {
-			Modules.HEALTH_INDICATORS_LOOKING.set(true);
+		return true;
+	}
+
+	/** Version 3: fixes Hit Color alpha default, defaults Hide Vanilla Potions on, migrates old HUD background toggle. */
+	private static boolean migrateV3(final JsonObject modules, final int fileVersion) {
+		if (fileVersion >= 3) {
+			return false;
+		}
+
+		if (Modules.HIT_COLOR_COLOR.get() == 0xB2FF0000) {
+			Modules.HIT_COLOR_COLOR.set(0x4DFF0000);
+		}
+
+		if (!Modules.INTERFACE_HUD_BACKGROUND.get()) {
+			Modules.INTERFACE_HUD_STYLE.set(Choices.HudStyle.PLAIN);
+		}
+
+		if (!Modules.POTION_HUD_HIDE_VANILLA.get()) {
+			Modules.POTION_HUD_HIDE_VANILLA.set(true);
 		}
 
 		return true;
