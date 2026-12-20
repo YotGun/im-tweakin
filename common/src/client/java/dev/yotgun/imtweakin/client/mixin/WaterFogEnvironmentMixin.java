@@ -1,0 +1,23 @@
+package dev.yotgun.imtweakin.client.mixin;
+
+import dev.yotgun.imtweakin.client.feature.EffectVisuals;
+import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.fog.FogData;
+import net.minecraft.client.renderer.fog.environment.WaterFogEnvironment;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/** Clear Liquids (15): less fog under water. */
+@Mixin(WaterFogEnvironment.class)
+abstract class WaterFogEnvironmentMixin {
+	@Inject(method = "setupFog", at = @At("TAIL"))
+	private void imtweakin$clearWater(
+		final FogData fog, final Camera camera, final ClientLevel level, final float renderDistance, final DeltaTracker deltaTracker, final CallbackInfo ci
+	) {
+		EffectVisuals.thin(fog, EffectVisuals.waterFog(), renderDistance);
+	}
+}

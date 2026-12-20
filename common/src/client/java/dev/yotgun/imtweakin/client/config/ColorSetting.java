@@ -1,0 +1,92 @@
+package dev.yotgun.imtweakin.client.config;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonPrimitive;
+import java.util.Locale;
+
+/** An ARGB color picked with the color picker. Saved as "#AARRGGBB". */
+public final class ColorSetting extends Setting {
+	private final int defaultValue;
+	private final boolean hasAlpha;
+	private int value;
+
+	ColorSetting(final Module module, final String id, final int defaultValue, final boolean hasAlpha) {
+		super(module, id);
+		this.hasAlpha = hasAlpha;
+		this.defaultValue = hasAlpha ? defaultValue : defaultValue | 0xFF000000;
+		this.value = this.defaultValue;
+	}
+
+	/** The color as ARGB. Always fully opaque if this setting has no alpha. */
+	public int get() {
+		return this.value;
+	}
+
+	public void set(final int argb) {
+		this.value = this.hasAlpha ? argb : argb | 0xFF000000;
+	}
+
+	public int defaultValue() {
+		return this.defaultValue;
+	}
+
+	/** Whether the alpha channel is editable (shown as a "Strength"/"Opacity" slider in the picker). */
+	public boolean hasAlpha() {
+		return this.hasAlpha;
+	}
+
+	public static String toHex(final int argb, final boolean withAlpha) {
+		return withAlpha ? String.format(Locale.ROOT, "#%08X", argb) : String.format(Locale.ROOT, "#%06X", argb & 0xFFFFFF);
+	}
+
+	/** Parses "#RRGGBB", "#AARRGGBB" (with or without "#"). Returns {@code null} if invalid. */
+	public static Integer parseHex(final String text, final int currentAlpha) {
+		String hex = text.trim();
+		if (hex.startsWith("#")) {
+			hex = hex.substring(1);
+		}
+
+		if (hex.length() != 6 && hex.length() != 8) {
+			return null;
+		}
+
+		for (int i = 0; i < hex.length(); i++) {
+			char c = hex.charAt(i);
+			if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) {
+				return null;
+			}
+		}
+
+		try {
+			long parsed = Long.parseUnsignedLong(hex, 16);
+			return hex.length() == 6 ? (currentAlpha << 24) | (int) parsed : (int) parsed;
+		} catch (NumberFormatException e) {
+			return null;
+		}
+	}
+
+	@Override
+	public void reset() {
+		this.value = this.defaultValue;
+	}
+
+	@Override
+	public boolean isDefault() {
+		return this.value == this.defaultValue;
+	}
+
+	@Override
+	public JsonElement toJson() {
+		return new JsonPrimitive(toHex(this.value, true));
+	}
+
+	@Override
+	public void fromJson(final JsonElement json) {
+		if (json.isJsonPrimitive()) {
+			Integer parsed = parseHex(json.getAsString(), 0xFF);
+			if (parsed != null) {
+				this.set(parsed);
+			}
+		}
+	}
+}

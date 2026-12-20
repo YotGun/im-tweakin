@@ -1,0 +1,100 @@
+plugins {
+	id 'net.fabricmc.fabric-loom'
+}
+
+base {
+	// The loader is in the file name so the two jars can't be mixed up: im-tweakin-fabric-<version>.jar
+	archivesName = "${archives_base_name}-fabric"
+}
+
+repositories {
+	// Mod Menu (optional integration, not required at runtime)
+	maven {
+		name = 'Terraformers'
+		url = 'https://maven.terraformersmc.com/releases/'
+		content { includeGroup 'com.terraformersmc' }
+	}
+}
+
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		'imtweakin' {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+// The shared code is compiled straight into this jar: common/src/main with the server-safe sources and
+// common/src/client with the client ones, so Loom's split still keeps client classes out of server code.
+def commonMainJava = rootProject.file('common/src/main/java')
+def commonClientJava = rootProject.file('common/src/client/java')
+def commonMainResources = rootProject.file('common/src/main/resources')
+def commonClientResources = rootProject.file('common/src/client/resources')
+
+tasks.named('compileJava', JavaCompile) { source(commonMainJava) }
+tasks.named('compileClientJava', JavaCompile) { source(commonClientJava) }
+tasks.named('processResources', ProcessResources) { from(commonMainResources) }
+tasks.named('processClientResources', ProcessResources) { from(commonClientResources) }
+tasks.named('sourcesJar', Jar) {
+	from(commonMainJava)
+	from(commonClientJava)
+	from(commonMainResources)
+	from(commonClientResources)
+}
+
+dependencies {
+	// Versions live in gradle.properties
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+	// Fabric API: events, keybindings, HUD rendering, commands, networking, etc.
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Mod Menu: compiled against for the config-screen integration, and loaded in the
+	// dev client for testing. Players do not need it installed.
+	compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+	localRuntime "com.terraformersmc:modmenu:${project.modmenu_version}"
+}
+
+processResources {
+	def props = [
+		version          : project.version,
+		minecraft_version: project.minecraft_version,
+		loader_version   : project.loader_version,
+		fabric_api_version: project.fabric_api_version
+	]
+	inputs.properties props
+
+	filesMatching('fabric.mod.json') {
+		expand props
+	}
+}
+
+jar {
+	from(rootProject.file('LICENSE')) {
+		rename { "${it}_im-tweakin" }
+	}
+}
+
+// Pure layout, parsing and persistence checks run without launching Minecraft.
+sourceSets.test.compileClasspath += sourceSets.client.output
+sourceSets.test.runtimeClasspath += sourceSets.client.output
+
+dependencies {
+	testImplementation platform('org.junit:junit-bom:5.12.2')
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+	def artifact = tasks.named('jar', Jar).flatMap { it.archiveFile }
+	inputs.file(artifact)
+	systemProperty 'imtweakin.jar', artifact.get().asFile.absolutePath
+	systemProperty 'imtweakin.version', project.version
+	systemProperty 'imtweakin.minecraft', project.minecraft_version
+	useJUnitPlatform()
+	failOnNoDiscoveredTests = true
+}

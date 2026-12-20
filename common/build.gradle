@@ -1,0 +1,35 @@
+// Every feature lives here, compiled against plain Minecraft (no loader API). The fabric and neoforge projects
+// compile these sources into their own jars together with a little loader glue, so there is one codebase but no
+// shared runtime layer. This project's own jar is only used by IDEs and is never shipped.
+plugins {
+	id 'net.neoforged.moddev'
+}
+
+base {
+	archivesName = "${archives_base_name}-common"
+}
+
+// src/main is the part that also runs on dedicated servers, src/client is client only. Fabric compiles the two
+// against separate server and client Minecraft jars, which catches client classes leaking into server code.
+sourceSets.main {
+	java.srcDirs = ['src/main/java', 'src/client/java']
+	resources.srcDirs = ['src/main/resources', 'src/client/resources']
+}
+
+neoForge {
+	neoFormVersion = project.neoform_version
+}
+
+repositories {
+	maven {
+		name = 'Fabric'
+		url = 'https://maven.fabricmc.net/'
+		content { includeGroup 'net.fabricmc' }
+	}
+}
+
+dependencies {
+	// Both loaders ship Fabric's Mixin fork and MixinExtras; common only needs the annotations.
+	compileOnly 'net.fabricmc:sponge-mixin:0.17.5+mixin.0.8.7'
+	compileOnly 'io.github.llamalad7:mixinextras-common:0.5.5'
+}

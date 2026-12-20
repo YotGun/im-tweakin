@@ -1,0 +1,60 @@
+plugins {
+	id 'net.neoforged.moddev'
+}
+
+base {
+	// The loader is in the file name so the two jars can't be mixed up: im-tweakin-neoforge-<version>.jar
+	archivesName = "${archives_base_name}-neoforge"
+}
+
+// The shared code (server-safe and client) is compiled straight into this jar.
+def commonJava = [rootProject.file('common/src/main/java'), rootProject.file('common/src/client/java')]
+def commonResources = [rootProject.file('common/src/main/resources'), rootProject.file('common/src/client/resources')]
+
+tasks.named('compileJava', JavaCompile) { source(commonJava) }
+tasks.named('processResources', ProcessResources) { from(commonResources) }
+tasks.named('sourcesJar', Jar) {
+	from(commonJava)
+	from(commonResources)
+}
+
+neoForge {
+	version = project.neoforge_version
+
+	runs {
+		client {
+			client()
+			gameDirectory = file('run')
+		}
+		server {
+			server()
+			gameDirectory = file('run-server')
+			programArgument '--nogui'
+		}
+	}
+
+	mods {
+		'imtweakin' {
+			sourceSet sourceSets.main
+		}
+	}
+}
+
+processResources {
+	def props = [
+		version          : project.version,
+		minecraft_version: project.minecraft_version,
+		neoforge_version : project.neoforge_version
+	]
+	inputs.properties props
+
+	filesMatching('META-INF/neoforge.mods.toml') {
+		expand props
+	}
+}
+
+jar {
+	from(rootProject.file('LICENSE')) {
+		rename { "${it}_im-tweakin" }
+	}
+}

@@ -1,0 +1,32 @@
+// Both loader plugins are declared here (not applied) so they share one classloader.
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+	id 'net.neoforged.moddev' version "${moddev_version}" apply false
+}
+
+subprojects {
+	apply plugin: 'java'
+
+	version = rootProject.version
+	group = rootProject.group
+
+	java {
+		withSourcesJar()
+
+		// Minecraft 26.4 runs on Java 25. Gradle picks a matching JDK automatically.
+		toolchain {
+			languageVersion = JavaLanguageVersion.of(25)
+		}
+	}
+
+	tasks.withType(JavaCompile).configureEach {
+		it.options.encoding = 'UTF-8'
+		it.options.release = 25
+	}
+}
+
+// Local-only dev extras. The file is gitignored and never exists on CI.
+def devLocal = file('dev-local/abliterated.gradle')
+if (devLocal.exists() && !System.getenv('CI')) {
+	apply from: devLocal
+}

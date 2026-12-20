@@ -1,0 +1,93 @@
+{
+	"targets": {
+		"prev": {
+			"persistent": true
+		},
+		"temp": {}
+	},
+	"passes": [
+		{
+			"vertex_shader": "minecraft:core/screentriangle",
+			"fragment_shader": "imtweakin:post/motion_blur",
+			"inputs": [
+				{
+					"sampler_name": "In",
+					"target": "minecraft:main",
+					"bilinear": true
+				},
+				{
+					"sampler_name": "Prev",
+					"target": "prev",
+					"bilinear": true
+				}
+			],
+			"output": "temp",
+			"uniforms": {
+				"MotionBlurConfig": [
+					{
+						"name": "Velocity",
+						"type": "vec2",
+						"value": [ 0.0, 0.0 ]
+					},
+					{
+						"name": "Strength",
+						"type": "float",
+						"value": 0.0
+					},
+					{
+						"name": "Blend",
+						"type": "float",
+						"value": 0.0
+					},
+					{
+						"name": "Samples",
+						"type": "float",
+						"value": 8.0
+					}
+				]
+			}
+		},
+		{
+			"vertex_shader": "minecraft:core/screentriangle",
+			"fragment_shader": "minecraft:post/blit",
+			"inputs": [
+				{
+					"sampler_name": "In",
+					"target": "temp",
+					"bilinear": false
+				}
+			],
+			"output": "prev",
+			"uniforms": {
+				"BlitConfig": [
+					{
+						"name": "ColorModulate",
+						"type": "vec4",
+						"value": [ 1.0, 1.0, 1.0, 1.0 ]
+					}
+				]
+			}
+		},
+		{
+			"vertex_shader": "minecraft:core/screentriangle",
+			"fragment_shader": "minecraft:post/blit",
+			"inputs": [
+				{
+					"sampler_name": "In",
+					"target": "temp",
+					"bilinear": false
+				}
+			],
+			"output": "minecraft:main",
+			"uniforms": {
+				"BlitConfig": [
+					{
+						"name": "ColorModulate",
+						"type": "vec4",
+						"value": [ 1.0, 1.0, 1.0, 1.0 ]
+					}
+				]
+			}
+		}
+	]
+}

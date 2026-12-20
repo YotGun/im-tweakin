@@ -1,0 +1,104 @@
+# Builds the mod for both loaders on every push and pull request. One codebase, two jars:
+# im-tweakin-fabric-<version>.jar and im-tweakin-neoforge-<version>.jar. Each is attached to
+# the workflow run as a plain .jar (not zipped): open the run on GitHub and download it from
+# the Artifacts section at the bottom of the summary page.
+#
+# Releases are automatic: when a push to main carries a `version` in gradle.properties that
+# has no matching `v<version>` tag yet, the release job tags that commit and publishes a
+# GitHub Release with both jars. Versions with a suffix (e.g. 1.1.0-rc.1) become pre-releases.
+# Release notes come from docs/releases/<version>.md when that file exists, otherwise GitHub generates them.
+
+name: build
+on: [pull_request, push]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+      - name: validate gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
+      - name: setup jdk
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: setup gradle
+        # Caches Gradle, Loom's and ModDevGradle's Minecraft files between runs, so later builds are faster.
+        uses: gradle/actions/setup-gradle@v6
+      - name: make gradle wrapper executable
+        run: chmod +x ./gradlew
+      - name: build
+        run: ./gradlew build
+      - name: upload test results on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: |
+            */build/test-results/
+            */build/reports/tests/
+      # Only the mods themselves, not the sources jars. With archive set to false a file is
+      # uploaded as-is (one file per step), and the artifact is named after the file.
+      - name: upload fabric jar
+        uses: actions/upload-artifact@v7
+        with:
+          path: |
+            fabric/build/libs/*.jar
+            !fabric/build/libs/*-sources.jar
+          archive: false
+          if-no-files-found: error
+      - name: upload neoforge jar
+        uses: actions/upload-artifact@v7
+        with:
+          path: |
+            neoforge/build/libs/*.jar
+            !neoforge/build/libs/*-sources.jar
+          archive: false
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: read version
+        id: version
+        run: |
+          version=$(grep -E '^version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "v$version is already released; nothing to do."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: download mod jars
+        if: steps.version.outputs.exists == 'false'
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: publish release
+        if: steps.version.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          jars=("dist/im-tweakin-fabric-$VERSION.jar" "dist/im-tweakin-neoforge-$VERSION.jar")
+          for jar in "${jars[@]}"; do
+            test -f "$jar" || { echo "missing $jar"; ls -R dist; exit 1; }
+          done
+          flags=()
+          case "$VERSION" in *-*) flags+=(--prerelease) ;; *) flags+=(--latest) ;; esac
+          notes="docs/releases/$VERSION.md"
+          if [ -f "$notes" ]; then flags+=(--notes-file "$notes"); else flags+=(--generate-notes); fi
+          gh release create "v$VERSION" "${jars[@]}" --target "$GITHUB_SHA" \
+            --title "I'm Tweakin $VERSION" "${flags[@]}"

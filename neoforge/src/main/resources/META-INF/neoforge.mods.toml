@@ -1,0 +1,36 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "GPL-3.0-only"
+issueTrackerURL = "https://github.com/YotGun/im-tweakin/issues"
+
+[[mods]]
+modId = "imtweakin"
+version = "${version}"
+displayName = "I'm Tweakin"
+displayURL = "https://github.com/YotGun/im-tweakin"
+iconFile = "assets/imtweakin/icon.png"
+authors = "YotGun"
+description = '''Useful quality-of-life tweaks for Minecraft players.'''
+
+[[mixins]]
+config = "imtweakin.mixins.json"
+
+[[mixins]]
+config = "imtweakin.client.mixins.json"
+
+[[mixins]]
+config = "imtweakin.neoforge.mixins.json"
+
+[[dependencies.imtweakin]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neoforge_version},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.imtweakin]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${minecraft_version},26.5)"
+ordering = "NONE"
+side = "BOTH"
