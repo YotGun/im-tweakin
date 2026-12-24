@@ -114,6 +114,11 @@ public final class HudManager {
 		bossCount = count;
 	}
 
+	/** Whether a boss bar is on screen right now. */
+	public static boolean hasBossBar() {
+		return bossCount > 0;
+	}
+
 	public static int effectiveMargin(final int width, final int height) {
 		return Math.min(Theme.hudMargin(), Math.min(width, height) / 10);
 	}
@@ -330,11 +335,11 @@ public final class HudManager {
 	private static boolean replaceEffects() {
 		var mc = Minecraft.getInstance();
 		return Modules.POTION_HUD.enabled() && Modules.POTION_HUD_HIDE_VANILLA.get() && mc.player != null
-			&& !mc.debugEntries.isOverlayVisible() && !(mc.gui.screen() instanceof HudEditorScreen);
+			&& !mc.debugEntries.isOverlayVisible();
 	}
 
 	/**
-	 * The vanilla effect icons, hidden when the Potion HUD replaces them. The loader glue wraps that HUD layer with
+	 * The vanilla effect icons, hidden when the Potion HUD replaces them (its preview does so in the HUD editor). The loader glue wraps that HUD layer with
 	 * this; {@code original} draws the icons.
 	 */
 	public static void extractVanillaEffects(final GuiGraphicsExtractor graphics, final java.util.function.Consumer<GuiGraphicsExtractor> original) {

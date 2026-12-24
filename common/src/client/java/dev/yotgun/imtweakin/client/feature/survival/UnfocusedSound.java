@@ -5,26 +5,27 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.sounds.SoundSource;
 
 /**
- * #72 Mute when unfocused: the master volume is lowered while the game window is in the background. Periodically
- * re-applies while unfocused so resource-pack or audio engine reloads cannot silently restore full volume.
+ * #72 Mute when unfocused: every sound is played quieter while the game window is in the background. The factor is
+ * applied where Minecraft works out a sound's volume, so it covers all categories, sounds that start later and the
+ * volume sliders, and leaves nothing to restore.
  */
 public final class UnfocusedSound {
-	private static float applied = -1.0F;
-	private static int reapplyTicks;
+	private static float factor = 1.0F;
 
 	private UnfocusedSound() {
 	}
 
+	/** What each sound's volume is multiplied by. */
+	public static float factor() {
+		return factor;
+	}
+
 	public static void tick(final Minecraft minecraft) {
-		float master = minecraft.options.getSoundSourceVolume(SoundSource.MASTER);
-		boolean lowered = Modules.UNFOCUSED.enabled() && !minecraft.isWindowActive();
-		float wanted = lowered ? master * Modules.UNFOCUSED_VOLUME.getFloat() : -1.0F;
-		boolean periodic = lowered && ++reapplyTicks >= 40;
-		if (wanted != applied || periodic) {
-			reapplyTicks = 0;
-			// -1 means "not changed by us": give the master volume back to the vanilla setting.
-			minecraft.getSoundManager().updateCategoryVolume(SoundSource.MASTER, lowered ? wanted : master);
-			applied = wanted;
+		float wanted = Modules.UNFOCUSED.enabled() && !minecraft.isWindowActive() ? Modules.UNFOCUSED_VOLUME.getFloat() : 1.0F;
+		if (wanted != factor) {
+			factor = wanted;
+			// Master refreshes the sounds of every category that are already playing.
+			minecraft.getSoundManager().refreshCategoryVolume(SoundSource.MASTER);
 		}
 	}
 }

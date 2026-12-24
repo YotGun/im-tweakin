@@ -319,6 +319,8 @@ public final class Modules {
 	public static final BoolSetting MUSIC_HUD_FADE_AFTER = MUSIC_HUD.toggle("fade_after", true);
 	public static final SliderSetting MUSIC_HUD_DISPLAY_TIME = MUSIC_HUD.slider("display_time", 6.0, 2.0, 15.0, 0.5, ValueFormat.SECONDS)
 		.activeWhen(() -> Modules.MUSIC_HUD_FADE_AFTER.get());
+	/** The music volume before it was muted, so unmuting still restores it after a restart. */
+	public static final SliderSetting MUSIC_HUD_UNMUTED_VOLUME = MUSIC_HUD.slider("unmuted_volume", 1.0, 0.0, 1.0, 0.0, ValueFormat.PERCENT).hidden();
 	public static final BoolSetting MUSIC_HUD_SHOW_DISC = MUSIC_HUD.toggle("show_disc", true);
 
 	// 37

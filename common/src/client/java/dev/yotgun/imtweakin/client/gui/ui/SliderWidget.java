@@ -1,6 +1,7 @@
 package dev.yotgun.imtweakin.client.gui.ui;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
@@ -53,6 +54,8 @@ public final class SliderWidget extends UiWidget {
 	private final Model model;
 	private final Anim knob;
 	private int valueWidth;
+	/** At least this much room for the value, so the tracks of the sliders in one card end at the same place. */
+	private int minValueWidth = 22;
 	private boolean dragging;
 	private boolean typingValue;
 	private String typedBuffer = "";
@@ -69,7 +72,21 @@ public final class SliderWidget extends UiWidget {
 	private void measure() {
 		int widest = Math.max(this.font.width(this.model.valueTextAt(0.0)), this.font.width(this.model.valueTextAt(1.0)));
 		widest = Math.max(widest, this.font.width(this.model.valueText()));
-		this.valueWidth = Math.min(Math.max(widest, 22), this.width / 2);
+		this.valueWidth = Math.min(Math.max(widest, this.minValueWidth), this.width / 2);
+	}
+
+	/** Gives every slider the room the widest value among them needs. */
+	public static void alignValues(final List<SliderWidget> sliders) {
+		int widest = 0;
+		for (SliderWidget slider : sliders) {
+			widest = Math.max(widest, slider.valueWidth);
+		}
+		for (SliderWidget slider : sliders) {
+			if (slider.valueWidth != widest) {
+				slider.minValueWidth = widest;
+				slider.measure();
+			}
+		}
 	}
 
 	@Override
@@ -211,13 +228,17 @@ public final class SliderWidget extends UiWidget {
 	public void playDownSound(final SoundManager soundManager) {
 	}
 
+	private static boolean isNumeric(final char c) {
+		return c >= '0' && c <= '9' || c == '.' || c == ',' || c == '-' || c == '%';
+	}
+
 	@Override
 	public boolean charTyped(final CharacterEvent event) {
 		if (!this.typingValue || !this.active) {
 			return false;
 		}
 		char c = (char) event.codepoint();
-		if ((c >= '0' && c <= '9') || c == '.' || c == '-' || c == '%') {
+		if (isNumeric(c)) {
 			if (this.typedBuffer.length() < 10) {
 				this.typedBuffer += c;
 			}
@@ -246,7 +267,7 @@ public final class SliderWidget extends UiWidget {
 				StringBuilder filtered = new StringBuilder(10);
 				for (int i = 0; i < pasted.length() && filtered.length() < 10; i++) {
 					char c = pasted.charAt(i);
-					if ((c >= '0' && c <= '9') || c == '.' || c == '-' || c == '%') {
+					if (isNumeric(c)) {
 						filtered.append(c);
 					}
 				}

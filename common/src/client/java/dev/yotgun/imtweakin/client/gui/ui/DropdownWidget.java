@@ -18,7 +18,6 @@ import org.jspecify.annotations.Nullable;
  */
 public final class DropdownWidget extends UiWidget {
 	public static final int HEIGHT = 14;
-	private static final Component ARROW = Component.literal("▼");
 
 	private final Supplier<List<String>> values;
 	private final Supplier<String> getter;
@@ -109,12 +108,8 @@ public final class DropdownWidget extends UiWidget {
 		int textY = y + (this.height - 8) / 2;
 		boolean nothing = this.picked != null && this.picked.get().isEmpty();
 		int color = !this.active ? Theme.TEXT_DISABLED : nothing ? Theme.TEXT_MUTED : Theme.TEXT;
-		Draw.clipped(graphics, this.font, this.shownValue(), x + 5, textY, this.width - 18, color);
-		graphics.pose().pushMatrix();
-		graphics.pose().translate(x + this.width - 10, textY + 1);
-		graphics.pose().scale(0.75F, 0.75F);
-		Draw.text(graphics, this.font, ARROW, 0, 0, this.labelColor(hover));
-		graphics.pose().popMatrix();
+		Draw.clipped(graphics, this.font, this.shownValue(), x + 5, textY, this.width - 21, color);
+		Glyph.DOWN.draw(graphics, x + this.width - 5 - Glyph.DOWN.width(), y + (this.height - Glyph.DOWN.height()) / 2, this.labelColor(hover));
 	}
 
 	@Override

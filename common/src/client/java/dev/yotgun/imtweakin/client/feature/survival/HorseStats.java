@@ -173,15 +173,23 @@ public final class HorseStats {
 		}
 	}
 
-	public static void drawStatRow(
+	private static void drawStatRow(
 		final GuiGraphicsExtractor graphics, final Font font,
 		final int x, final int y, final int w,
 		final Component label, final String value, final float ratio
 	) {
+		drawStatRow(graphics, font, x, y, w, label, value, ratio, Theme.TEXT_MUTED, false);
+	}
+
+	public static void drawStatRow(
+		final GuiGraphicsExtractor graphics, final Font font,
+		final int x, final int y, final int w,
+		final Component label, final String value, final float ratio, final int labelColor, final boolean shadow
+	) {
 		int color = gradeColor(ratio);
 		int vw = font.width(value);
-		Draw.clipped(graphics, font, label, x, y, Math.max(12, w - vw - 4), Theme.TEXT_MUTED);
-		graphics.text(font, value, x + w - vw, y, color, false);
+		graphics.text(font, Draw.ellipsize(font, label, Math.max(12, w - vw - 4)), x, y, labelColor, shadow);
+		graphics.text(font, value, x + w - vw, y, color, shadow);
 		int barY = y + 10;
 		Draw.round(graphics, x, barY, w, 3, 0xFF262A32, 1);
 		int fill = Math.max(2, Math.round(w * Math.clamp(ratio, 0.0F, 1.0F)));

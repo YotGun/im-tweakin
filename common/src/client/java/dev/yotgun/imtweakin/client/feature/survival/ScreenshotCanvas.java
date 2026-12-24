@@ -23,7 +23,9 @@ public final class ScreenshotCanvas implements AutoCloseable {
 	private @Nullable NativeImage strokeBase;
 	private boolean @Nullable [] strokeMask;
 	private boolean dirty;
-	private boolean modified;
+	/** Which edit the image is at, and which one was last saved: they differ exactly when there's something to save. */
+	private int revision;
+	private int savedRevision;
 
 	public ScreenshotCanvas(final NativeImage source) {
 		this.image = source;
@@ -51,11 +53,11 @@ public final class ScreenshotCanvas implements AutoCloseable {
 	}
 
 	public boolean modified() {
-		return this.modified;
+		return this.revision != this.savedRevision;
 	}
 
 	public void clearModified() {
-		this.modified = false;
+		this.savedRevision = this.revision;
 	}
 
 	public boolean canUndo() {
@@ -73,7 +75,10 @@ public final class ScreenshotCanvas implements AutoCloseable {
 			this.undo.removeLast().close();
 		}
 		clearDeque(this.redo);
-		this.modified = true;
+		if (this.savedRevision > this.revision) {
+			this.savedRevision = -1; // The saved version was undone and is now gone for good.
+		}
+		this.revision++;
 	}
 
 	public boolean undo() {
@@ -84,7 +89,7 @@ public final class ScreenshotCanvas implements AutoCloseable {
 		this.redo.push(this.image);
 		this.image = this.undo.pop();
 		this.dirty = true;
-		this.modified = !this.undo.isEmpty();
+		this.revision--;
 		return true;
 	}
 
@@ -96,7 +101,7 @@ public final class ScreenshotCanvas implements AutoCloseable {
 		this.undo.push(this.image);
 		this.image = this.redo.pop();
 		this.dirty = true;
-		this.modified = true;
+		this.revision++;
 		return true;
 	}
 

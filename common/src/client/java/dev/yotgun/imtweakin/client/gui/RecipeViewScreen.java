@@ -23,6 +23,7 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Util;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.display.FurnaceRecipeDisplay;
 import net.minecraft.world.item.crafting.display.ShapedCraftingRecipeDisplay;
 import net.minecraft.world.item.crafting.display.ShapelessCraftingRecipeDisplay;
@@ -335,12 +336,20 @@ public final class RecipeViewScreen extends Screen {
 		};
 	}
 
+	/**
+	 * How long a recipe takes in its station. Since 26.4 the recipes of smokers and blast furnaces list the furnace's
+	 * time, and the block itself cooks twice as fast (the {@code cooking/speed_default} value in the vanilla data).
+	 */
+	public static float cookTicks(final int duration, final ItemStack station) {
+		return station.is(Items.SMOKER) || station.is(Items.BLAST_FURNACE) ? duration / 2.0F : duration;
+	}
+
 	private @Nullable ItemStack drawRecipe(final GuiGraphicsExtractor graphics, final RecipeIndex.Entry entry, final int x, final int y, final int width,
 		final int mouseX, final int mouseY) {
 		Component label = entry.station().isEmpty() ? Component.translatable("imtweakin.recipes.recipe") : entry.station().getHoverName();
 		Component furnaceInfo = entry.display() instanceof FurnaceRecipeDisplay f
 			? Component.translatable("imtweakin.recipes.furnace_info",
-				String.format(Locale.ROOT, "%.1f", f.duration() / 20.0F),
+				String.format(Locale.ROOT, "%.1f", cookTicks(f.duration(), entry.station()) / 20.0F),
 				String.format(Locale.ROOT, "%.1f", f.experience()))
 			: null;
 		int labelMaxW = furnaceInfo != null ? Math.max(20, width - this.font.width(furnaceInfo) - 6) : width;

@@ -73,6 +73,8 @@ public final class SliderSetting extends Setting {
 		if (cleaned.endsWith("%")) {
 			cleaned = cleaned.substring(0, cleaned.length() - 1).trim();
 		}
+		// "4,5" is how much of the world writes 4.5; in a whole number a comma can only group thousands.
+		cleaned = this.format == ValueFormat.INTEGER ? cleaned.replace(",", "") : cleaned.replace(',', '.');
 		try {
 			double parsed = Double.parseDouble(cleaned);
 			if (!Double.isFinite(parsed)) {

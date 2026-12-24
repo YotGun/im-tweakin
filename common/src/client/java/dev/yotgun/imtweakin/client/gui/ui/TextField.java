@@ -26,6 +26,7 @@ public final class TextField extends EditBox {
 	private @Nullable Component placeholder;
 	private @Nullable ScreenRectangle clip;
 	private int lastHighlightPos;
+	private boolean startWhenIdle;
 	private final Anim hoverAnim = new Anim(18.0F, 0.0F);
 	private final Anim focusAnim = new Anim(18.0F, 0.0F);
 
@@ -47,6 +48,21 @@ public final class TextField extends EditBox {
 	public TextField hint(final @Nullable Component hint) {
 		this.placeholder = hint;
 		return this;
+	}
+
+	/** Shows a long value from its start whenever it isn't being edited, instead of wherever the caret was. */
+	public TextField startWhenIdle() {
+		this.startWhenIdle = true;
+		this.moveCursorToStart(false);
+		return this;
+	}
+
+	@Override
+	public void setFocused(final boolean focused) {
+		super.setFocused(focused);
+		if (!focused && this.startWhenIdle) {
+			this.moveCursorToStart(false);
+		}
 	}
 
 	@Override
@@ -130,6 +146,7 @@ public final class TextField extends EditBox {
 			this.glyph.draw(graphics, this.fieldX + PAD, this.fieldY + (this.fieldH - this.glyph.height()) / 2, color);
 		}
 
+		this.setTextColor(this.active ? Theme.TEXT : Theme.TEXT_DISABLED);
 		super.extractWidgetRenderState(graphics);
 		if (this.placeholder != null && this.getValue().isEmpty()) {
 			// Always 2px in, focused or not, so the hint never jumps when the field is clicked and the caret

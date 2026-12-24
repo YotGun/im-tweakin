@@ -1,5 +1,6 @@
 package dev.yotgun.imtweakin.client.feature.survival;
 
+import dev.yotgun.imtweakin.client.config.ConfigManager;
 import dev.yotgun.imtweakin.client.config.Modules;
 import dev.yotgun.imtweakin.client.mixin.MusicManagerAccessor;
 import java.util.Locale;
@@ -22,7 +23,6 @@ public final class MusicTracker {
 	private static @Nullable Component currentTitle;
 	private static boolean isRecord;
 	private static long startedAtMs;
-	private static double savedMusicVolume = 1.0;
 
 	private MusicTracker() {
 	}
@@ -102,11 +102,13 @@ public final class MusicTracker {
 		OptionInstance<Double> opt = minecraft.options.getSoundSourceOptionInstance(SoundSource.MUSIC);
 		double current = opt.get();
 		if (current > 0.001) {
-			savedMusicVolume = current;
+			Modules.MUSIC_HUD_UNMUTED_VOLUME.set(current);
+			ConfigManager.save();
 			opt.set(0.0);
 			minecraft.gui.hud.setOverlayMessage(Component.translatable("imtweakin.music_hud.muted"), false);
 		} else {
-			double restore = savedMusicVolume > 0.001 ? savedMusicVolume : 1.0;
+			double saved = Modules.MUSIC_HUD_UNMUTED_VOLUME.get();
+			double restore = saved > 0.001 ? saved : 1.0;
 			opt.set(restore);
 			minecraft.gui.hud.setOverlayMessage(Component.translatable("imtweakin.music_hud.unmuted", Math.round(restore * 100.0)), false);
 		}

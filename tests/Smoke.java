@@ -97,12 +97,22 @@ public final class Smoke {
 				}
 				defaultsOn += module.enabledByDefault() ? 1 : 0;
 			}
-			check(defaultsOn == 13 && Modules.BETTER_TOTEM.enabledByDefault() && !Modules.ENTITY_OUTLINES.enabledByDefault(), "default-on set");
+			check(defaultsOn == 14 && Modules.BETTER_TOTEM.enabledByDefault() && !Modules.ENTITY_OUTLINES.enabledByDefault(), "default-on set");
 			layouts();
 			stage++;
 			mc.createWorldOpenFlows().createFreshLevel("Audit", new LevelSettings("Audit", GameType.SURVIVAL,
 				LevelSettings.DifficultySettings.DEFAULT, false, WorldDataConfiguration.DEFAULT),
 				new WorldOptions(42L, false, false), WorldPresets::createNormalWorldDimensions, title);
+			return;
+		}
+		if (stage == 20 && mc.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen && !verified) {
+			if (++ticks > 5) {
+				check(!dev.yotgun.imtweakin.client.feature.CameraControl.freecam(), "freecam survived death");
+				verified = true;
+				ticks = 0;
+				mc.player.respawn();
+				mc.gui.setScreen(null);
+			}
 			return;
 		}
 		if (mc.player == null || mc.level == null || mc.gui.screen() != null || ++ticks < 25) {
@@ -113,6 +123,7 @@ public final class Smoke {
 		switch (stage) {
 			case 1 -> {
 				layouts();
+				regressions(mc);
 				check(DataStore.sign().isEmpty() && Modules.SEED_MAP_SEED.get().isEmpty(), "unscoped data imported");
 				var choices = Modules.SOUND_BLOCKER_SOUNDS;
 				String full = "a".repeat(choices.maxLength() - 5);
@@ -383,6 +394,19 @@ public final class Smoke {
 				check(!dev.yotgun.imtweakin.client.feature.CameraControl.freecam()
 					&& dev.yotgun.imtweakin.client.feature.Autoclicker.active(), "session switches");
 				Presets.applyVanilla();
+				Modules.FREECAM.setEnabled(true);
+				verified = false;
+				server.execute(() -> {
+					var player = server.getPlayerList().getPlayers().getFirst();
+					player.kill(player.level());
+				});
+			}
+			case 20 -> {
+				if (!verified) {
+					return; // Not dead yet; the overall timeout catches a player who never dies.
+				}
+				check(mc.player.isAlive() && !dev.yotgun.imtweakin.client.feature.CameraControl.freecam(), "freecam after respawn");
+				Presets.applyVanilla();
 				ImTweakin.LOGGER.info("IMT_SMOKE_PASS");
 				mc.stop();
 			}
@@ -418,6 +442,254 @@ public final class Smoke {
 				}
 				shots.removed();
 			}
+		}
+	}
+
+	private static Object field(Object owner, String name) {
+		for (Class<?> type = owner.getClass(); type != null; type = type.getSuperclass()) {
+			try {
+				var field = type.getDeclaredField(name);
+				field.setAccessible(true);
+				return field.get(owner);
+			} catch (NoSuchFieldException ignored) {
+				// In a superclass.
+			} catch (IllegalAccessException e) {
+				throw new AssertionError(e);
+			}
+		}
+		throw new AssertionError("no field " + name);
+	}
+
+	private static net.minecraft.client.input.MouseButtonEvent mouse(double x, double y, int button) {
+		return new net.minecraft.client.input.MouseButtonEvent(x, y, new net.minecraft.client.input.MouseButtonInfo(button, 0));
+	}
+
+	private static boolean key(net.minecraft.client.gui.screens.Screen screen, int key) {
+		return screen.keyPressed(new net.minecraft.client.input.KeyEvent(key, 0, 0, false));
+	}
+
+	/** One check for each bug that was fixed, so it stays fixed. */
+	private static void regressions(Minecraft mc) {
+		// Values can be typed with a decimal comma; whole numbers may group thousands.
+		int integers = 0, decimals = 0;
+		for (var module : Modules.all()) {
+			for (var setting : module.settings()) {
+				if (!(setting instanceof SliderSetting slider)) {
+					continue;
+				}
+				double min = (double) field(slider, "min"), max = (double) field(slider, "max"), before = slider.get();
+				var format = (ValueFormat) field(slider, "format");
+				slider.set(Math.floor((min + max) / 2));
+				double expected = slider.get();
+				String typed = String.format(java.util.Locale.ROOT, format == ValueFormat.INTEGER ? "%,.0f" : "%.1f",
+					format == ValueFormat.PERCENT || format == ValueFormat.PERCENT_OR_OFF ? expected * 100 : expected);
+				if (format == ValueFormat.INTEGER) {
+					integers++;
+				} else {
+					typed = typed.replace('.', ',');
+					decimals++;
+				}
+				slider.set(min);
+				check(slider.parseAndSet(typed) && Math.abs(slider.get() - expected) < 0.051, "typed " + module.id() + " " + typed + " -> " + slider.get());
+				slider.set(before);
+			}
+		}
+		check(integers > 0 && decimals > 0, "slider coverage " + integers + "/" + decimals);
+
+		// Mute When Unfocused lowers every category, sliders included, and gives all of it back.
+		var master = mc.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MASTER);
+		double masterBefore = master.get();
+		boolean focusedBefore = mc.isWindowActive();
+		master.set(0.8);
+		Modules.UNFOCUSED.setEnabled(true);
+		Modules.UNFOCUSED_VOLUME.set(0.5);
+		for (boolean focused : new boolean[]{true, false, true}) {
+			set(mc.getWindow(), "focused", focused);
+			dev.yotgun.imtweakin.client.feature.survival.UnfocusedSound.tick(mc);
+			for (var source : net.minecraft.sounds.SoundSource.values()) {
+				float full = mc.options.getFinalSoundSourceVolume(source), heard = volume(mc, source);
+				check(full > 0 && (source == net.minecraft.sounds.SoundSource.MUSIC ? heard <= full * (focused ? 1.0F : 0.5F) + 1.0E-4F : Math.abs(heard - full * (focused ? 1.0F : 0.5F)) < 1.0E-4F),
+					"unfocused volume " + source + " focused " + focused + ": " + heard + " of " + full);
+			}
+		}
+		Modules.UNFOCUSED_VOLUME.reset();
+		Modules.UNFOCUSED.setEnabled(false);
+
+		// Sound Blocker stops a listed sound from starting and leaves others alone.
+		Modules.SOUND_BLOCKER.setEnabled(true);
+		Modules.SOUND_BLOCKER_SOUNDS.set("minecraft:block.note_block.bell");
+		var bell = net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BELL, 1.0F, 0.01F);
+		check(mc.getSoundManager().play(bell) == net.minecraft.client.sounds.SoundEngine.PlayResult.NOT_STARTED, "blocked sound started");
+		Modules.SOUND_BLOCKER_SOUNDS.reset();
+		bell = net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_BELL, 1.0F, 0.01F);
+		check(mc.getSoundManager().play(bell) != net.minecraft.client.sounds.SoundEngine.PlayResult.NOT_STARTED, "unblocked sound did not start");
+		Modules.SOUND_BLOCKER.setEnabled(false);
+		master.set(masterBefore);
+		set(mc.getWindow(), "focused", focusedBefore);
+
+		// The menu: mouse Back, scroll keys, and a menu key bound to a mouse button.
+		var menu = dev.yotgun.imtweakin.client.gui.menu.TweakinScreen.forModule(null, Modules.WAILA);
+		menu.init(320, 240);
+		check(key(menu, InputConstants.KEY_END) && (double) field(menu, "scrollTarget") > 0, "End key");
+		check(key(menu, InputConstants.KEY_HOME) && (double) field(menu, "scrollTarget") == 0, "Home key");
+		check(key(menu, InputConstants.KEY_PAGEDOWN) && (double) field(menu, "scrollTarget") > 0, "Page Down key");
+		check(menu.mouseClicked(mouse(300, 120, InputConstants.MOUSE_BUTTON_4), false) && !(boolean) field(menu, "closing")
+			&& field(menu, "page") instanceof dev.yotgun.imtweakin.client.gui.menu.TweakinScreen.CategoryPage, "mouse Back");
+		var menuKey = KeyMapping.get("key.imtweakin.open_menu");
+		menuKey.setKey(InputConstants.Type.MOUSE.getOrCreate(InputConstants.MOUSE_BUTTON_MIDDLE));
+		mc.gui.setScreen(menu);
+		check(menu.mouseClicked(mouse(300, 120, InputConstants.MOUSE_BUTTON_MIDDLE), false)
+			&& ((boolean) field(menu, "closing") || mc.gui.screen() != menu), "menu key on a mouse button");
+		menuKey.setKey(menuKey.getDefaultKey());
+		mc.gui.setScreen(null);
+
+		// Seed map: the keypad's plus and minus zoom.
+		var map = new dev.yotgun.imtweakin.client.gui.SeedMapScreen(null);
+		map.init(640, 360);
+		double zoom = (double) field(map, "targetBlocksPerPixel");
+		check(key(map, 86) && (double) field(map, "targetBlocksPerPixel") > zoom, "keypad minus");
+		check(key(map, InputConstants.KEY_ADD) && Math.abs((double) field(map, "targetBlocksPerPixel") - zoom) < 1.0E-6, "keypad plus");
+		map.removed();
+
+		// Hiding the horse card keeps the stats in the inventory screen.
+		Modules.HORSE_STATS.setEnabled(true);
+		var horse = HudManager.elements().stream().filter(e -> e.module() == Modules.HORSE_STATS).findFirst().orElseThrow();
+		horse.setShown(false);
+		check(Modules.HORSE_STATS.enabled() && !horse.shown(), "horse card hid the module");
+		horse.setShown(true);
+		check(horse.shown(), "horse card back");
+		Modules.HORSE_STATS.setEnabled(false);
+
+		// Unmuting restores the volume, which is saved with the settings.
+		var volume = mc.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MUSIC);
+		double original = volume.get();
+		volume.set(0.35);
+		dev.yotgun.imtweakin.client.feature.survival.MusicTracker.toggleMute(mc);
+		check(volume.get() == 0 && Modules.MUSIC_HUD_UNMUTED_VOLUME.get() == 0.35, "mute");
+		dev.yotgun.imtweakin.client.feature.survival.MusicTracker.toggleMute(mc);
+		check(volume.get() == 0.35, "unmute");
+		volume.set(original);
+
+		// Recipe Lookup: what the station itself does to the listed time.
+		check(dev.yotgun.imtweakin.client.gui.RecipeViewScreen.cookTicks(200, new ItemStack(Items.BLAST_FURNACE)) == 100
+			&& dev.yotgun.imtweakin.client.gui.RecipeViewScreen.cookTicks(200, new ItemStack(Items.SMOKER)) == 100
+			&& dev.yotgun.imtweakin.client.gui.RecipeViewScreen.cookTicks(200, new ItemStack(Items.FURNACE)) == 200
+			&& dev.yotgun.imtweakin.client.gui.RecipeViewScreen.cookTicks(600, new ItemStack(Items.CAMPFIRE)) == 600, "cooking time");
+
+		screenshotEditor(mc);
+	}
+
+	private static void screenshotEditor(Minecraft mc) {
+		// The star for unsaved edits follows undo, redo and saving.
+		try (var canvas = new dev.yotgun.imtweakin.client.feature.survival.ScreenshotCanvas(new com.mojang.blaze3d.platform.NativeImage(64, 32, true))) {
+			canvas.drawLine(1, 1, 9, 9, -1, 2);
+			check(canvas.modified(), "edited");
+			canvas.clearModified();
+			canvas.undo();
+			check(canvas.modified(), "undo after saving");
+			canvas.redo();
+			check(!canvas.modified(), "redo back to what was saved");
+			canvas.undo();
+			canvas.drawLine(1, 9, 9, 1, -1, 2);
+			canvas.undo();
+			check(canvas.modified(), "saved version is gone");
+		}
+
+		var dir = dev.yotgun.imtweakin.client.feature.survival.ScreenshotManager.directory(mc);
+		try (var image = new com.mojang.blaze3d.platform.NativeImage(64, 32, true)) {
+			java.nio.file.Files.createDirectories(dir);
+			for (String name : new String[] {"smoke_a.png", "smoke_b.png"}) {
+				dev.yotgun.imtweakin.client.feature.survival.ScreenshotManager.saveAtomic(image, dir.resolve(name));
+			}
+		} catch (java.io.IOException e) {
+			throw new AssertionError(e);
+		}
+
+		// Every tool and the whole palette fit at every width, with and without the list.
+		for (int width = 320; width <= 1000; width += 7) {
+			for (var tool : dev.yotgun.imtweakin.client.feature.survival.ScreenshotCanvas.Tool.values()) {
+				for (boolean list : new boolean[] {false, true}) {
+					var screen = new dev.yotgun.imtweakin.client.gui.ScreenshotManagerScreen(null, dir.resolve("smoke_a.png"));
+					screen.init(width, 240);
+					set(screen, "tool", tool);
+					set(screen, "showGallery", list);
+					call(screen, "computeLayout");
+					call(screen, "rebuildButtons");
+					String where = tool + " at " + width + (list ? " with list" : "");
+					check(((List<?>) field(screen, "toolButtons")).size() == 7, "tools missing: " + where);
+					var widgets = screen.children().stream().filter(w -> w instanceof net.minecraft.client.gui.components.AbstractWidget a && a.isVisible())
+						.map(w -> (net.minecraft.client.gui.components.AbstractWidget) w).toList();
+					int canvasTop = (int) field(screen, "canvasAreaY");
+					for (var a : widgets) {
+						check(a.getX() >= 0 && a.getRight() <= width, "off screen: " + where + " " + a.getMessage().getString());
+						for (var b : widgets) {
+							check(a == b || a.getRight() <= b.getX() || b.getRight() <= a.getX() || a.getBottom() <= b.getY() || b.getBottom() <= a.getY(),
+								"overlap: " + where + " " + a.getMessage().getString() + " / " + b.getMessage().getString());
+						}
+					}
+					if (tool.ordinal() > 0 && tool != dev.yotgun.imtweakin.client.feature.survival.ScreenshotCanvas.Tool.PIXELATE) {
+						int start = (int) call(screen, "swatchStartX"), end = start + 9 * (int) call(screen, "swatchPitch"), y = (int) field(screen, "optionsY") + 10;
+						check(start >= (int) field(screen, "canvasAreaX") && y + 10 <= canvasTop, "palette off: " + where);
+						for (var a : widgets) {
+							check(a.getY() > y || a.getBottom() <= y || a.getRight() <= start || a.getX() >= end, "palette overlap: " + where + " " + a.getMessage().getString());
+						}
+						if (width == 320) { // Each click plays a sound, so not at every width.
+							screen.mouseClicked(mouse(end - 3, y, InputConstants.MOUSE_BUTTON_LEFT), false);
+							check((int) field(screen, "brushColor") == 0xFF14161A, "last color: " + where);
+						}
+					}
+					screen.removed();
+				}
+			}
+		}
+
+		// A crop can keep the last row and column, and unsaved edits aren't dropped by one click.
+		var screen = new dev.yotgun.imtweakin.client.gui.ScreenshotManagerScreen(null, dir.resolve("smoke_a.png"));
+		screen.init(640, 360);
+		int x = (int) field(screen, "imgX"), y = (int) field(screen, "imgY"), w = (int) field(screen, "imgW"), h = (int) field(screen, "imgH");
+		screen.mouseClicked(mouse(x + w / 2.0, y + h / 2.0, InputConstants.MOUSE_BUTTON_LEFT), false);
+		screen.mouseDragged(mouse(x + w + 4, y + h + 4, InputConstants.MOUSE_BUTTON_LEFT), 1, 1);
+		screen.mouseReleased(mouse(x + w + 4, y + h + 4, InputConstants.MOUSE_BUTTON_LEFT));
+		check((int) field(screen, "cropX1") == 64 && (int) field(screen, "cropY1") == 32, "crop to the edge");
+		call(screen, "applyCrop");
+		var canvas = (dev.yotgun.imtweakin.client.feature.survival.ScreenshotCanvas) field(screen, "canvas");
+		check(canvas.width() == 32 && canvas.height() == 16 && canvas.modified(), "cropped");
+		screen.onClose();
+		check(!(boolean) field(screen, "closing") && field(screen, "canvas") == canvas, "closing dropped edits");
+		screen.onClose();
+		check((boolean) field(screen, "closing") || mc.gui.screen() == null, "second close");
+		screen.removed();
+	}
+
+	private static void set(Object owner, String name, Object value) {
+		try {
+			var field = owner.getClass().getDeclaredField(name);
+			field.setAccessible(true);
+			field.set(owner, value);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	/** What a full-volume sound of this category is really played at. */
+	private static float volume(Minecraft mc, net.minecraft.sounds.SoundSource source) {
+		try {
+			var engine = field(mc.getSoundManager(), "soundEngine");
+			var method = engine.getClass().getDeclaredMethod("calculateVolume", float.class, net.minecraft.sounds.SoundSource.class);
+			method.setAccessible(true);
+			return (float) method.invoke(engine, 1.0F, source);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	private static Object call(Object owner, String name) {
+		try {
+			var method = owner.getClass().getDeclaredMethod(name);
+			method.setAccessible(true);
+			return method.invoke(owner);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(name, e);
 		}
 	}
 

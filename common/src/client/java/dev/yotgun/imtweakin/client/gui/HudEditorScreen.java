@@ -101,6 +101,7 @@ public final class HudEditorScreen extends Screen {
 			Modules.INTERFACE_HUD_STYLE.set(next);
 			this.rebuildWidgets();
 		});
+		styleBtn.setDescription(() -> Component.translatable("imtweakin.setting.interface.hud_style"));
 		ButtonWidget reset = new ButtonWidget(Component.translatable("imtweakin.gui.hud_layout.reset_all"), ButtonWidget.Style.GHOST, () -> {
 			Modules.UNIFIED_POSITION.reset();
 			for (HudModule element : HudManager.elements()) {
@@ -115,11 +116,14 @@ public final class HudEditorScreen extends Screen {
 		if (this.buttonsWidth() > available) {
 			int each = (available - 3 * BUTTON_GAP) / 4;
 			this.buttons.forEach(button -> {
-				button.setDescription(button::getMessage);
+				if (button != styleBtn) {
+					button.setDescription(button::getMessage);
+				}
 				button.setWidth(each);
 			});
 		}
-		this.dockW = Math.max(this.buttonsWidth(), this.hintsWidth() <= available ? this.hintsWidth() : 0) + DOCK_PAD * 2;
+		int hints = this.hintsWidth() <= available ? this.hintsWidth() : Math.min(available, this.font.width(SHORT_HINT));
+		this.dockW = Math.max(this.buttonsWidth(), hints) + DOCK_PAD * 2;
 		this.layoutElements();
 		this.dockInitialized = false;
 		this.placeDock(this.overlap(true) < this.overlap(false), true);
@@ -358,8 +362,8 @@ public final class HudEditorScreen extends Screen {
 		int hotbarHalf = this.minecraft.player != null && !this.minecraft.player.getOffhandItem().isEmpty() ? 120 : 93;
 		int hotbarH = this.minecraft.player != null && this.minecraft.player.isPassenger() ? 66 : 50;
 		this.zone(graphics, midX - hotbarHalf, this.height - hotbarH, hotbarHalf * 2, hotbarH, Component.translatable("imtweakin.zone.hotbar"), fill, border, labelColor);
-		// Boss Bar zone
-		this.zone(graphics, midX - 91, 4, 182, 20, Component.translatable("imtweakin.zone.boss_bar"), fill, border, labelColor);
+		// Boss Bar zone; a real boss bar shows what's there by itself
+		this.zone(graphics, midX - 91, 4, 182, 20, HudManager.hasBossBar() ? Component.empty() : Component.translatable("imtweakin.zone.boss_bar"), fill, border, labelColor);
 		// Chat zone
 		int chatW = Math.min(200, Math.max(120, this.width / 3));
 		this.zone(graphics, 4, this.height - 108, chatW, 64, Component.translatable("imtweakin.zone.chat"), fill, border, labelColor);
@@ -470,6 +474,9 @@ public final class HudEditorScreen extends Screen {
 		{Component.translatable("imtweakin.gui.hud_layout.key.right_click"), Component.translatable("imtweakin.gui.hud_layout.reset")}
 	};
 
+	/** The hints as one plain line, for windows too narrow for {@link #HINTS}. */
+	private static final Component SHORT_HINT = Component.translatable("imtweakin.gui.hud_layout.hint");
+
 	private int hintsWidth() {
 		int total = -HINT_GAP;
 		for (Component[] hint : HINTS) {
@@ -487,8 +494,8 @@ public final class HudEditorScreen extends Screen {
 			return;
 		}
 		if (this.hintsWidth() + 2 * DOCK_PAD > this.dockW) {
-			Draw.clipped(graphics, this.font, Component.translatable("imtweakin.gui.hud_layout.hint"),
-				this.toolbar.left() + DOCK_PAD, this.toolbar.bottom() - 14, this.dockW - DOCK_PAD * 2, Theme.TEXT_MUTED);
+			int width = Math.min(this.font.width(SHORT_HINT), this.dockW - DOCK_PAD * 2);
+			Draw.clipped(graphics, this.font, SHORT_HINT, this.toolbar.left() + (this.dockW - width) / 2, y + 1, width, Theme.TEXT_MUTED);
 			return;
 		}
 
@@ -534,6 +541,8 @@ public final class HudEditorScreen extends Screen {
 			return true;
 		}
 
+		// A dock button clicked earlier would otherwise keep the arrow, R and Delete keys from the element.
+		this.setFocused(null);
 		this.layoutElements();
 		Placed element = this.elementAt(event.x(), event.y());
 		if (element == null) {
@@ -654,8 +663,14 @@ public final class HudEditorScreen extends Screen {
 
 	@Override
 	public void onClose() {
-		ConfigManager.save();
 		this.minecraft.gui.setScreen(this.lastScreen);
+	}
+
+	/** Saves here, not in {@link #onClose}, so a death or disconnect while editing keeps the layout too. */
+	@Override
+	public void removed() {
+		super.removed();
+		ConfigManager.save();
 	}
 
 	/**

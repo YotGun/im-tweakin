@@ -41,6 +41,7 @@ import org.jspecify.annotations.Nullable;
 public final class ScreenshotManagerScreen extends Screen {
 	private static final int TOP_BAR = 32;
 	private static final int TOOL_BAR = 28;
+	private static final int TOOL_ROW = 22;
 	private static final int STATUS_BAR = 20;
 	private static final int GALLERY_ROW = 22;
 	private static final long RELEASE_DELAY_MS = 1000L;
@@ -64,6 +65,7 @@ public final class ScreenshotManagerScreen extends Screen {
 	private @Nullable TextureResources canvasTexture;
 
 	private boolean showGallery = true;
+	private @Nullable Boolean wide;
 	private int galleryScroll;
 	private Tool tool = Tool.CROP;
 	private int brushColor = PALETTE[0];
@@ -71,6 +73,12 @@ public final class ScreenshotManagerScreen extends Screen {
 
 	// Layout rects (computed in init / layout)
 	private int sidebarW;
+	private int toolBarH = TOOL_BAR;
+	private int toolPad;
+	private int toolGap;
+	/** Whether the options of a tool (colors, size, Apply Crop) have their own row under the tools. */
+	private boolean optionsBelow;
+	private int optionsY;
 	private int canvasAreaX;
 	private int canvasAreaY;
 	private int canvasAreaW;
@@ -100,8 +108,12 @@ public final class ScreenshotManagerScreen extends Screen {
 	// Two-click confirmation timers
 	private long confirmOverwriteUntil;
 	private long confirmDeleteUntil;
+	/** What the player tried to do that would drop unsaved edits (a file to open, a refresh, closing), and until when doing it again goes ahead. */
+	private @Nullable Object discardFor;
+	private long confirmDiscardUntil;
 	private @Nullable String statusText;
 	private long statusUntil;
+	private boolean statusWarning;
 
 	// Top action & tool widgets
 	private final List<ButtonWidget> toolButtons = new ArrayList<>();
@@ -126,7 +138,12 @@ public final class ScreenshotManagerScreen extends Screen {
 			this.refreshFiles(this.selectedFile);
 		}
 		this.openAnim.play(!this.closing);
-		this.showGallery = this.width >= 460;
+		boolean wide = this.width >= 460;
+		if (this.wide == null || this.wide != wide) {
+			// The list opens and closes with the room there is; otherwise it stays as the player left it.
+			this.wide = wide;
+			this.showGallery = wide;
+		}
 		this.computeLayout();
 		this.rebuildButtons();
 	}
@@ -134,10 +151,55 @@ public final class ScreenshotManagerScreen extends Screen {
 	private void computeLayout() {
 		this.sidebarW = this.showGallery ? Math.clamp(this.width / 5, 118, 176) : 0;
 		this.canvasAreaX = this.sidebarW + 8;
-		this.canvasAreaY = TOP_BAR + TOOL_BAR + 6;
+		this.layoutToolBar();
+		this.canvasAreaY = TOP_BAR + this.toolBarH + 6;
 		this.canvasAreaW = Math.max(80, this.width - this.canvasAreaX - 8);
 		this.canvasAreaH = Math.max(60, this.height - this.canvasAreaY - STATUS_BAR - 6);
 		this.fitImageRect();
+	}
+
+	/**
+	 * Fits the tools and their options in one row. Without the room, the options go under the tools, for every tool
+	 * alike so the picture doesn't jump when another one is picked; in very little room the tools wrap as well.
+	 */
+	private void layoutToolBar() {
+		int available = this.width - 8 - this.canvasAreaX;
+		this.toolPad = 8;
+		this.toolGap = 3;
+		this.optionsBelow = this.toolsWidth() + 10 + PALETTE.length * 16 + 76 > available;
+		if (this.optionsBelow && this.toolsWidth() > available) {
+			this.toolPad = 4;
+			this.toolGap = 2;
+		}
+
+		int rows = 1;
+		int x = 0;
+		for (Tool t : Tool.values()) {
+			int w = this.toolWidth(t);
+			if (x > 0 && x + w > available) {
+				rows++;
+				x = 0;
+			}
+			x += w + this.toolGap;
+		}
+		this.optionsY = TOP_BAR + 4 + (this.optionsBelow ? rows * TOOL_ROW : 0);
+		this.toolBarH = TOOL_BAR + (this.optionsBelow ? rows : 0) * TOOL_ROW;
+	}
+
+	private static Component toolName(final Tool tool) {
+		return Component.translatable("imtweakin.screenshots.tool." + tool.name().toLowerCase(java.util.Locale.ROOT));
+	}
+
+	private int toolWidth(final Tool tool) {
+		return Math.max(this.toolPad < 8 ? 0 : 30, this.font.width(toolName(tool)) + this.toolPad);
+	}
+
+	private int toolsWidth() {
+		int total = -this.toolGap;
+		for (Tool t : Tool.values()) {
+			total += this.toolWidth(t) + this.toolGap;
+		}
+		return total;
 	}
 
 	private void fitImageRect() {
@@ -265,14 +327,12 @@ public final class ScreenshotManagerScreen extends Screen {
 		}
 
 		// Tool bar (above canvas)
-		int toolRightReserved = this.tool == Tool.CROP ? 114 : 82;
 		int tx = this.canvasAreaX;
 		int ty = TOP_BAR + 4;
 		Tool[] tools = Tool.values();
 		for (Tool t : tools) {
-			String key = "imtweakin.screenshots.tool." + t.name().toLowerCase(java.util.Locale.ROOT);
 			ButtonWidget btn = this.addRenderableWidget(new ButtonWidget(
-				Component.translatable(key),
+				toolName(t),
 				this.tool == t ? ButtonWidget.Style.PRIMARY : ButtonWidget.Style.SECONDARY,
 				() -> {
 					this.tool = t;
@@ -281,15 +341,16 @@ public final class ScreenshotManagerScreen extends Screen {
 					}
 					this.rebuildButtons();
 				}));
-			int bw = Math.max(30, this.font.width(btn.getMessage()) + 8);
-			if (tx + bw > this.width - toolRightReserved) {
-				this.removeWidget(btn);
-				break;
+			int bw = this.toolWidth(t);
+			if (tx > this.canvasAreaX && tx + bw > this.width - 8) {
+				tx = this.canvasAreaX;
+				ty += TOOL_ROW;
 			}
 			btn.setRectangle(bw, 20, tx, ty);
 			this.toolButtons.add(btn);
-			tx += bw + 3;
+			tx += bw + this.toolGap;
 		}
+		ty = this.optionsY;
 
 		// Crop apply / clear buttons OR Brush size controls on right side of toolbar
 		if (this.tool == Tool.CROP) {
@@ -323,7 +384,11 @@ public final class ScreenshotManagerScreen extends Screen {
 			int half = (this.sidebarW - 18) / 2;
 			ButtonWidget refresh = this.addRenderableWidget(new ButtonWidget(
 				Component.translatable("imtweakin.screenshots.refresh"), ButtonWidget.Style.SECONDARY,
-				() -> this.refreshFiles(this.selectedFile)));
+				() -> {
+					if (this.mayDiscard("refresh")) {
+						this.refreshFiles(this.selectedFile);
+					}
+				}));
 			refresh.setRectangle(half, 20, 6, by);
 
 			this.deleteBtn = this.addRenderableWidget(new ButtonWidget(
@@ -348,6 +413,7 @@ public final class ScreenshotManagerScreen extends Screen {
 		this.dragging = false;
 		this.confirmOverwriteUntil = 0L;
 		this.confirmDeleteUntil = 0L;
+		this.discardFor = null;
 		this.selectedFile = path;
 
 		if (this.canvas != null) {
@@ -468,7 +534,7 @@ public final class ScreenshotManagerScreen extends Screen {
 		long now = Util.getMillis();
 		if (now > this.confirmOverwriteUntil) {
 			this.confirmOverwriteUntil = now + 3500L;
-			this.setStatus(Component.translatable("imtweakin.screenshots.confirm_overwrite").getString());
+			this.setWarning(Component.translatable("imtweakin.screenshots.confirm_overwrite").getString());
 			return;
 		}
 		this.confirmOverwriteUntil = 0L;
@@ -489,7 +555,7 @@ public final class ScreenshotManagerScreen extends Screen {
 		long now = Util.getMillis();
 		if (now > this.confirmDeleteUntil) {
 			this.confirmDeleteUntil = now + 3500L;
-			this.setStatus(Component.translatable("imtweakin.screenshots.confirm_delete").getString());
+			this.setWarning(Component.translatable("imtweakin.screenshots.confirm_delete").getString());
 			return;
 		}
 		this.confirmDeleteUntil = 0L;
@@ -505,9 +571,30 @@ public final class ScreenshotManagerScreen extends Screen {
 		}
 	}
 
+	/** Whether {@code action} may drop the edits: yes without any, otherwise only when it's repeated after a warning. */
+	private boolean mayDiscard(final Object action) {
+		if (this.canvas == null || !this.canvas.modified()) {
+			return true;
+		}
+		long now = Util.getMillis();
+		if (action.equals(this.discardFor) && now <= this.confirmDiscardUntil) {
+			return true;
+		}
+		this.discardFor = action;
+		this.confirmDiscardUntil = now + 3500L;
+		this.setWarning(Component.translatable("imtweakin.screenshots.confirm_discard").getString());
+		return false;
+	}
+
+	private void setWarning(final String text) {
+		this.setStatus(text);
+		this.statusWarning = true;
+	}
+
 	private void setStatus(final String text) {
 		this.statusText = text;
 		this.statusUntil = Util.getMillis() + 3500L;
+		this.statusWarning = false;
 	}
 
 	@Override
@@ -546,8 +633,8 @@ public final class ScreenshotManagerScreen extends Screen {
 			}
 
 			// Toolbar background & color swatches / size indicator
-			graphics.fill(this.sidebarW, TOP_BAR, this.width, TOP_BAR + TOOL_BAR, Theme.PANEL);
-			graphics.fill(this.sidebarW, TOP_BAR + TOOL_BAR - 1, this.width, TOP_BAR + TOOL_BAR, Theme.HAIRLINE);
+			graphics.fill(this.sidebarW, TOP_BAR, this.width, TOP_BAR + this.toolBarH, Theme.PANEL);
+			graphics.fill(this.sidebarW, TOP_BAR + this.toolBarH - 1, this.width, TOP_BAR + this.toolBarH, Theme.HAIRLINE);
 			this.drawToolExtras(graphics);
 
 			// Canvas frame & image
@@ -646,7 +733,7 @@ public final class ScreenshotManagerScreen extends Screen {
 		if (this.tool == Tool.CROP) {
 			return;
 		}
-		int ty = TOP_BAR + 4;
+		int ty = this.optionsY;
 		// Brush size number between '-' and '+'
 		String sizeLabel = this.brushSize + "px";
 		int sx = this.width - 54 + (24 - this.font.width(sizeLabel)) / 2;
@@ -654,29 +741,28 @@ public final class ScreenshotManagerScreen extends Screen {
 
 		// Color swatches (hidden for pixelate tool)
 		if (this.tool != Tool.PIXELATE) {
-			int swStart = this.swatchStartX();
-			if (swStart > 0) {
-				for (int i = 0; i < PALETTE.length; i++) {
-					int x = swStart + i * 16;
-					int y = ty + 3;
-					boolean picked = this.brushColor == PALETTE[i];
-					if (picked) {
-						Draw.round(graphics, x - 1, y - 1, 16, 16, Theme.TEXT, 3);
-					}
-					Draw.round(graphics, x + 1, y + 1, 12, 12, PALETTE[i], 2);
+			int pitch = this.swatchPitch();
+			int y = ty + (20 - pitch) / 2;
+			for (int i = 0; i < PALETTE.length; i++) {
+				int x = this.swatchStartX() + i * pitch;
+				if (this.brushColor == PALETTE[i]) {
+					Draw.round(graphics, x, y, pitch, pitch, Theme.TEXT, 3);
+				}
+				Draw.round(graphics, x + 2, y + 2, pitch - 4, pitch - 4, PALETTE[i], 2);
+				if (i == PALETTE.length - 1) {
+					// The near-black swatch would vanish into the toolbar.
+					Draw.outline(graphics, x + 2, y + 2, pitch - 4, pitch - 4, Theme.TEXT_DISABLED, 2);
 				}
 			}
 		}
 	}
 
+	private int swatchPitch() {
+		return this.optionsBelow ? Math.clamp((this.width - 84 - this.canvasAreaX) / PALETTE.length, 10, 16) : 16;
+	}
+
 	private int swatchStartX() {
-		int rightLimit = this.width - 84;
-		int totalW = PALETTE.length * 16;
-		int leftLimit = this.toolButtons.isEmpty()
-			? this.canvasAreaX + 4
-			: this.toolButtons.getLast().getX() + this.toolButtons.getLast().getWidth() + 10;
-		int start = rightLimit - totalW;
-		return start >= leftLimit ? start : -1;
+		return this.optionsBelow ? this.canvasAreaX : this.width - 84 - PALETTE.length * 16;
 	}
 
 	private void drawCanvas(final GuiGraphicsExtractor graphics) {
@@ -771,29 +857,36 @@ public final class ScreenshotManagerScreen extends Screen {
 
 	private void drawStatusBar(final GuiGraphicsExtractor graphics, final int sy) {
 		String left;
+		int color = Theme.TEXT_MUTED;
 		if (this.statusText != null && Util.getMillis() < this.statusUntil) {
 			left = this.statusText;
+			color = this.statusWarning ? Theme.WARNING : Theme.TEXT;
 		} else if (this.canvas != null) {
 			left = this.canvas.width() + " \u00D7 " + this.canvas.height() + " px  |  "
 				+ Component.translatable("imtweakin.screenshots.shortcuts").getString();
 		} else {
 			left = Component.translatable("imtweakin.screenshots.hint").getString();
 		}
-		Draw.clipped(graphics, this.font, Component.literal(left), 8, sy + 6, this.width - 16, Theme.TEXT_MUTED);
+		Draw.clipped(graphics, this.font, Component.literal(left), 8, sy + 6, this.width - 16, color);
+	}
+
+	/** What to take off the size for the last position a tool can reach: a crop's edge may lie past the last pixel, a brush not. */
+	private int lastPixel() {
+		return this.tool == Tool.CROP ? 0 : 1;
 	}
 
 	private int toImgX(final double screenX) {
 		if (this.canvas == null || this.imgW <= 0) {
 			return 0;
 		}
-		return Math.clamp((int) Math.round((screenX - this.imgX) * this.canvas.width() / this.imgW), 0, this.canvas.width() - 1);
+		return Math.clamp((int) Math.round((screenX - this.imgX) * this.canvas.width() / this.imgW), 0, this.canvas.width() - this.lastPixel());
 	}
 
 	private int toImgY(final double screenY) {
 		if (this.canvas == null || this.imgH <= 0) {
 			return 0;
 		}
-		return Math.clamp((int) Math.round((screenY - this.imgY) * this.canvas.height() / this.imgH), 0, this.canvas.height() - 1);
+		return Math.clamp((int) Math.round((screenY - this.imgY) * this.canvas.height() / this.imgH), 0, this.canvas.height() - this.lastPixel());
 	}
 
 	private int toScreenX(final int imgCoordX) {
@@ -833,17 +926,12 @@ public final class ScreenshotManagerScreen extends Screen {
 
 		// Color swatch click
 		if (this.tool != Tool.CROP && this.tool != Tool.PIXELATE) {
-			int swStart = this.swatchStartX();
-			int ty = TOP_BAR + 7;
-			if (swStart > 0 && my >= ty - 2 && my <= ty + 16) {
-				for (int i = 0; i < PALETTE.length; i++) {
-					int x = swStart + i * 16;
-					if (mx >= x - 1 && mx <= x + 15) {
-						this.brushColor = PALETTE[i];
-						this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
-						return true;
-					}
-				}
+			double offset = mx - this.swatchStartX();
+			int index = (int) (offset / this.swatchPitch());
+			if (offset >= 0 && index < PALETTE.length && my >= this.optionsY && my < this.optionsY + 20) {
+				this.brushColor = PALETTE[index];
+				this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
+				return true;
 			}
 		}
 
@@ -853,7 +941,10 @@ public final class ScreenshotManagerScreen extends Screen {
 			int idx = this.galleryScroll + row;
 			if (row >= 0 && idx >= 0 && idx < this.files.size()) {
 				this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
-				this.loadFile(this.files.get(idx));
+				Path file = this.files.get(idx);
+				if ((this.canvas == null || !file.equals(this.selectedFile)) && this.mayDiscard(file)) {
+					this.loadFile(file);
+				}
 				return true;
 			}
 		}
@@ -1069,7 +1160,7 @@ public final class ScreenshotManagerScreen extends Screen {
 
 	@Override
 	public void onClose() {
-		if (this.closing) {
+		if (this.closing || !this.mayDiscard("close")) {
 			return;
 		}
 		if (!Theme.animations() || this.openAnim.value() <= 0.0F) {

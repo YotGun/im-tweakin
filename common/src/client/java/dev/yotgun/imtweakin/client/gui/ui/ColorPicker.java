@@ -275,6 +275,10 @@ public final class ColorPicker implements Popup {
 		int rowY = this.y + this.height - PAD - ROW_H;
 		ColorSwatch.drawSwatch(graphics, svX, rowY, ROW_H, ROW_H, this.color(), this.setting.hasAlpha());
 		this.hex.extractRenderState(graphics);
+		if (this.hex.isFocused() && !this.hex.getValue().matches("#?[0-9a-fA-F]*")) {
+			// Not a colour, whatever comes next: say so. A code that's just not finished yet is fine.
+			Draw.outline(graphics, this.hex.fieldX(), this.hex.fieldY(), this.hex.fieldWidth(), ROW_H, Theme.DANGER, 2);
+		}
 		this.reset.extractRenderState(graphics);
 
 		if (this.dragging != Area.NONE || this.areaAt(mouseX, mouseY) != Area.NONE) {
@@ -335,6 +339,8 @@ public final class ColorPicker implements Popup {
 			return true;
 		}
 
+		// Leaving the hex field half typed goes back to showing the colour it still is.
+		this.syncHex();
 		if (this.reset.mouseClicked(event, doubleClick)) {
 			return true;
 		}
@@ -371,6 +377,7 @@ public final class ColorPicker implements Popup {
 		if (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_TAB) {
 			if (this.hex.isFocused()) {
 				this.hex.setFocused(false);
+				this.syncHex();
 				this.reset.setFocused(true);
 				this.palette = -1;
 			} else if (this.reset.isFocused()) {

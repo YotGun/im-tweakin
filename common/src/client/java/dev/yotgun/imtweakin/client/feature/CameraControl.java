@@ -1,5 +1,6 @@
 package dev.yotgun.imtweakin.client.feature;
 
+import dev.yotgun.imtweakin.client.ImTweakinClient;
 import dev.yotgun.imtweakin.client.config.Choices.KeyMode;
 import dev.yotgun.imtweakin.client.config.Modules;
 import java.util.Locale;
@@ -88,8 +89,9 @@ public final class CameraControl {
 			return;
 		}
 
-		// Reset Freecam and Freelook cleanly when switching dimensions (which keeps player non-null).
-		if (level != lastLevel) {
+		// Reset Freecam and Freelook cleanly when switching dimensions (which keeps player non-null) and on death:
+		// respawning would leave the camera at the old spot.
+		if (level != lastLevel || !player.isAlive()) {
 			lastLevel = level;
 			stopFreecam();
 			stopFreelook(minecraft);
@@ -121,6 +123,7 @@ public final class CameraControl {
 			while (freecamKey.consumeClick()) {
 				if (debugModifierGrace == 0) {
 					Modules.FREECAM.setEnabled(!Modules.FREECAM.switchedOn());
+					ImTweakinClient.showToggle(minecraft, Modules.FREECAM);
 				}
 			}
 		}

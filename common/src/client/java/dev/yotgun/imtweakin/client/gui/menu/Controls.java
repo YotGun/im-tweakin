@@ -104,7 +104,7 @@ final class Controls {
 			TextField field = new TextField(name, text.maxLength()).hint(text.hint());
 			field.setValue(text.get());
 			field.setResponder(text::set);
-			return field;
+			return field.startWhenIdle();
 		}
 
 		if (setting instanceof VanillaToggleSetting toggle) {

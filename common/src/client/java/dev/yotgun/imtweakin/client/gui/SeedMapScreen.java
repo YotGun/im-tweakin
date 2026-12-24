@@ -67,8 +67,8 @@ public final class SeedMapScreen extends Screen {
 	private static final double ZOOM_STEP = 1.25;
 	private static final int DRAG_THRESHOLD = 3;
 	private static final int ROW_HEIGHT = 18;
-	/** Keypad minus (GLFW_KEY_KP_SUBTRACT = 333). */
-	private static final int KEYPAD_SUBTRACT = 333;
+	/** Keypad minus (SDL_SCANCODE_KP_MINUS); vanilla only names the keypad's plus. */
+	private static final int KEYPAD_SUBTRACT = 86;
 	private static final List<ResourceKey<Level>> DIMENSIONS = List.of(Level.OVERWORLD, Level.NETHER, Level.END);
 	private static final int SLIME_FILL = 0x7838E05A;
 	private static final int SLIME_EDGE = 0xD038E05A;

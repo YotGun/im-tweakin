@@ -31,6 +31,15 @@ public final class HorseStatsHud extends HudModule {
 		return Modules.HORSE_STATS.enabled() && Modules.HORSE_STATS_WORLD.get();
 	}
 
+	/** The card is one of the module's settings: hiding it keeps the stats in the mount's inventory screen. */
+	@Override
+	public void setShown(final boolean shown) {
+		Modules.HORSE_STATS_WORLD.set(shown);
+		if (shown) {
+			Modules.HORSE_STATS.setEnabled(true);
+		}
+	}
+
 	@Override
 	protected boolean endsWithText() {
 		return false;
@@ -75,20 +84,20 @@ public final class HorseStatsHud extends HudModule {
 		HorseStats.drawStatRow(graphics, font(), 0, y, CARD_W,
 			Component.translatable("imtweakin.horse_stats.health"),
 			String.format(Locale.ROOT, "%.1f \u2665", stats.hearts()),
-			stats.healthRatio());
+			stats.healthRatio(), LABEL, shadow());
 		y += 14;
 
 		HorseStats.drawStatRow(graphics, font(), 0, y, CARD_W,
 			Component.translatable("imtweakin.horse_stats.speed"),
 			String.format(Locale.ROOT, "%.2f b/s", stats.speedBps()),
-			stats.speedRatio());
+			stats.speedRatio(), LABEL, shadow());
 		y += 14;
 
 		if (stats.hasJump()) {
 			HorseStats.drawStatRow(graphics, font(), 0, y, CARD_W,
 				Component.translatable("imtweakin.horse_stats.jump"),
 				String.format(Locale.ROOT, "%.2f m", stats.jumpBlocks()),
-				stats.jumpRatio());
+				stats.jumpRatio(), LABEL, shadow());
 			y += 14;
 		}
 
@@ -96,7 +105,7 @@ public final class HorseStatsHud extends HudModule {
 			HorseStats.drawStatRow(graphics, font(), 0, y, CARD_W,
 				Component.translatable("imtweakin.horse_stats.slots"),
 				String.valueOf(stats.chestSlots()),
-				Math.clamp(stats.chestSlots() / 15.0F, 0.0F, 1.0F));
+				Math.clamp(stats.chestSlots() / 15.0F, 0.0F, 1.0F), LABEL, shadow());
 		}
 	}
 }

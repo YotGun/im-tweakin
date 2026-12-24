@@ -48,6 +48,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import dev.yotgun.imtweakin.platform.Platform;
+import net.minecraft.client.InputType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -338,6 +339,10 @@ public final class TweakinScreen extends Screen {
 		for (Block block : this.blocks) {
 			List<? extends Block> rows = block instanceof Blocks.Card card ? cardRows(card) : List.of(block);
 			for (Block row : rows) {
+				if (row instanceof Blocks.SettingRow setting && setting.isReset(focused) && this.minecraft.getLastInputType().isKeyboard()) {
+					// The reset button hides once pressed; carry on from the control next to it.
+					return new FocusSnapshot(false, setting.key(), null, 0, 0, null);
+				}
 				if (row instanceof Blocks.SettingRow setting && setting.control() == focused) {
 					if (focused instanceof TextField field) {
 						return new FocusSnapshot(false, setting.key(), null, field.getCursorPosition(), field.highlightPos(), null);
@@ -424,7 +429,6 @@ public final class TweakinScreen extends Screen {
 		this.beforeSearch = null;
 		this.beforeSearchHistory = List.of();
 		this.history.clear();
-		// Slides in from the left, like going Back.
 		this.show(target, 0.0);
 	}
 
@@ -471,9 +475,11 @@ public final class TweakinScreen extends Screen {
 		};
 	}
 
-	/** Rebuilds the current page in place (e.g. after a waypoint was added), keeping the scroll position. */
+	/** Rebuilds the current page in place (e.g. after a waypoint was added), keeping the scroll position and focus. */
 	private void refresh() {
+		FocusSnapshot focus = this.captureFocus();
 		this.buildPage();
+		this.restoreFocus(focus);
 	}
 
 	private void clearSearchField() {
@@ -1394,6 +1400,19 @@ public final class TweakinScreen extends Screen {
 			return true;
 		}
 
+		// The menu key can be a mouse button too, and the mouse's own Back button goes up a level, like in a browser.
+		KeyMapping menuKey = KeyMapping.get("key.imtweakin.open_menu");
+		if (!event.isLeftMouse() && menuKey != null && menuKey.matchesMouse(event)) {
+			this.onClose();
+			return true;
+		}
+
+		if (event.button() == InputConstants.MOUSE_BUTTON_4) {
+			UiWidget.playButtonClickSound(this.minecraft.getSoundManager());
+			this.back();
+			return true;
+		}
+
 		if (event.isLeftMouse() && this.maxScroll() > 0 && Draw.inside(event.x(), event.y(), this.scrollbarX() - 2, this.viewport.top(), 6, this.viewport.height())) {
 			int thumbY = this.thumbY(this.scroll.peek());
 			this.scrollbarGrab = event.y() >= thumbY && event.y() < thumbY + this.thumbHeight() ? event.y() - thumbY : this.thumbHeight() / 2.0;
@@ -1566,7 +1585,31 @@ public final class TweakinScreen extends Screen {
 			}
 		}
 
+		if (!typing && this.scrollByKey(event.key())) {
+			return true;
+		}
+
 		return super.keyPressed(event);
+	}
+
+	/** Page Up/Down, Home and End scroll the page. */
+	private boolean scrollByKey(final int key) {
+		double page = Math.max(32.0, this.viewport.height() - 24.0);
+		double wanted;
+		switch (key) {
+			case InputConstants.KEY_PAGEUP -> wanted = this.scrollTarget - page;
+			case InputConstants.KEY_PAGEDOWN -> wanted = this.scrollTarget + page;
+			case InputConstants.KEY_HOME -> wanted = 0.0;
+			case InputConstants.KEY_END -> wanted = this.maxScroll();
+			default -> {
+				return false;
+			}
+		}
+
+		// Like the wheel: the page may leave the focused control behind.
+		this.minecraft.setLastInputType(InputType.MOUSE);
+		this.scrollTarget = Math.clamp(wanted, 0.0, this.maxScroll());
+		return true;
 	}
 
 	/** Whether typing without clicking the search box searches: on every page except a module's own page. */

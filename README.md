@@ -1,6 +1,6 @@
 # I'm Tweakin
 
-A mod for Minecraft 26.4, for both Fabric and NeoForge, with 108 features across seven categories and three tools (Waypoints, Screenshots and Seed Map), plus the Interface settings page. This checkout builds version **1.0.1**. See [project progress](PROGRESS.md#verification-and-remaining-work) for test coverage and outstanding release checks.
+A mod for Minecraft 26.4, for both Fabric and NeoForge, with 108 features across seven categories and three tools (Waypoints, Screenshots and Seed Map), plus the Interface settings page. This checkout builds version **1.0.2**. See [project progress](PROGRESS.md#verification-and-remaining-work) for test coverage and outstanding release checks.
 
 ![The HUD with all modules on in Glass style](docs/screenshots/hud.png)
 

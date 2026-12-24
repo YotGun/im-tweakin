@@ -159,12 +159,13 @@ final class ModuleTile extends UiWidget {
 	protected void draw(final GuiGraphicsExtractor graphics, final float hover) {
 		int x = this.getX();
 		int y = this.getY();
-		Draw.round(graphics, x, y, this.width, this.height, Theme.mix(Theme.SURFACE, Theme.SURFACE_HOVER, hover), 3);
+		int background = Theme.mix(Theme.SURFACE, Theme.SURFACE_HOVER, hover);
+		Draw.round(graphics, x, y, this.width, this.height, background, 3);
 		Icons.of(this.module).draw(graphics, x + 5, y + (this.height - 16) / 2);
 		boolean locked = this.module.locked();
 		if (locked) {
 			// Fade the icon into the tile so the whole thing reads as unavailable.
-			graphics.fill(x + 5, y + (this.height - 16) / 2, x + 21, y + (this.height - 16) / 2 + 16, Theme.SURFACE & 0x00FFFFFF | 0xA0000000);
+			graphics.fill(x + 5, y + (this.height - 16) / 2, x + 21, y + (this.height - 16) / 2 + 16, background & 0x00FFFFFF | 0xA0000000);
 		}
 
 		int textX = x + 27;

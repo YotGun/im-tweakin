@@ -10,11 +10,13 @@ import dev.yotgun.imtweakin.client.gui.ui.Draw;
 import dev.yotgun.imtweakin.client.gui.ui.Glyph;
 import dev.yotgun.imtweakin.client.gui.ui.IconButton;
 import dev.yotgun.imtweakin.client.gui.ui.Icons;
+import dev.yotgun.imtweakin.client.gui.ui.SliderWidget;
 import dev.yotgun.imtweakin.client.gui.ui.SwitchWidget;
 import dev.yotgun.imtweakin.client.gui.ui.TextField;
 import dev.yotgun.imtweakin.client.gui.ui.Theme;
 import dev.yotgun.imtweakin.client.gui.ui.Tooltips;
 import dev.yotgun.imtweakin.client.gui.ui.UiWidget;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -96,11 +98,17 @@ final class Blocks {
 		private static final int PAD_X = 8;
 		private static final int PAD_Y = 3;
 		private final List<? extends Block> rows;
+		private final List<SliderWidget> sliders = new ArrayList<>();
 
 		Card(final List<? extends Block> rows) {
 			this.rows = rows;
 			for (Block row : rows) {
 				this.widgets.addAll(row.widgets);
+				for (AbstractWidget widget : row.widgets) {
+					if (widget instanceof SliderWidget slider) {
+						this.sliders.add(slider);
+					}
+				}
 			}
 		}
 
@@ -115,6 +123,7 @@ final class Blocks {
 				cursor += row.place(this.x + PAD_X, cursor, this.width - PAD_X * 2);
 			}
 
+			SliderWidget.alignValues(this.sliders);
 			return cursor - this.y + PAD_Y;
 		}
 
@@ -162,6 +171,10 @@ final class Blocks {
 
 		AbstractWidget control() {
 			return this.control;
+		}
+
+		boolean isReset(final Object widget) {
+			return this.reset != null && this.reset == widget;
 		}
 
 		private boolean syncState() {
@@ -510,7 +523,10 @@ final class Blocks {
 		void draw(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY) {
 			int textX = this.name.fieldX() + this.name.fieldWidth() + 8;
 			int textWidth = this.visibility.getX() - 6 - textX;
-			Draw.clipped(graphics, this.font, this.describe(), textX, this.y + (HEIGHT - 8) / 2, textWidth, this.waypoint.visible ? Theme.TEXT_MUTED : Theme.TEXT_DISABLED);
+			Component where = this.describe();
+			Draw.clipped(graphics, this.font, where, textX, this.y + (HEIGHT - 8) / 2, textWidth, this.waypoint.visible ? Theme.TEXT_MUTED : Theme.TEXT_DISABLED);
+			boolean show = this.font.width(where) > textWidth && mouseX >= textX && mouseX < textX + textWidth && mouseY >= this.y && mouseY < this.y + HEIGHT;
+			Tooltips.offer(graphics, this, show, show ? where : null);
 		}
 
 		/** "120, 64, -30 | 42 m" here, or "120, 64, -30 | The Nether" for another dimension. */

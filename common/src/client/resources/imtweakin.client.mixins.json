@@ -96,6 +96,7 @@
 		"SectionCompilerMixin",
 		"SodiumBlockRenderContextMixin",
 		"SodiumMeshingTaskMixin",
+		"SoundEngineMixin",
 		"SoundManagerMixin",
 		"StringDecomposerMixin",
 		"WaterFogEnvironmentMixin"
